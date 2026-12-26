@@ -973,7 +973,7 @@
   /* an external video can carry its own fallback and poster:
      external:https://host/x.mp4#drive=<drive id>&poster=<image url> */
   function extParts(ext) {
-    var out = { src: String(ext || ''), drive: '', poster: '', light: '', chapters: '' };
+    var out = { src: String(ext || ''), drive: '', poster: '', light: '', chapters: '', dur: '' };
     var i = out.src.indexOf('#');
     if (i >= 0) {
       var frag = out.src.slice(i + 1);
@@ -984,9 +984,16 @@
         if (p[0] === 'poster') out.poster = decodeURIComponent(p[1] || '');
         if (p[0] === 'light') out.light = decodeURIComponent(p[1] || '');
         if (p[0] === 'chapters') out.chapters = decodeURIComponent(p[1] || '');
+        if (p[0] === 'dur') out.dur = decodeURIComponent(p[1] || '');
       });
     }
     return out;
+  }
+  /* a hosted mp4 can sit in a plain url field and still get the real player: the link
+     carries its own length, light copy, poster and chapters in the fragment */
+  function nightPart(url) {
+    var ep = extParts(url);
+    return { url: ep.src, dur: Number(ep.dur) || 0, light: ep.light, poster: ep.poster, chapters: parseChapters(ep.chapters) };
   }
   function drivePreview(id) { return 'https://drive.google.com/file/d/' + id + '/preview'; }
   function lectureById(id) { for (var i = 0; i < S.files.length; i++) if (S.files[i].id === id) return S.files[i]; return null; }
@@ -3013,7 +3020,7 @@
   /* a jump bar so a long subject never has to be scrolled through to reach a video */
   function jumpBar(cur, ytVid, revParts) {
     var items = [];
-    if (ytVid) items.push(['blk-yt', 'الشرح']);
+    if (ytVid || isVideoFile(cur.youtube_url)) items.push(['blk-yt', 'الشرح']);
     if ((revParts || []).length) items.push(['blk-rev', 'مراجعة شاملة']);
     if (String(cur.summary_url || '').trim()) items.push(['blk-sum', 'الملخص']);
     var qid = driveIdOf(cur.questions_url);
@@ -3054,7 +3061,11 @@
       ? (ytVid ? '<div class="night-block" id="blk-yt"><div class="night-block-head"><b>فيديو ملخص شرح المادة</b></div>' +
             ytFacade(cur.subject_key, ytVid, 'شرح ' + name) + '</div>'
         : (revDrive ? '<div class="night-block"><div class="night-block-head"><b>فيديو ملخص شرح المادة</b></div>' +
-            driveFrame(revDrive, 'شرح ' + name, true) + '</div>' : ''))
+            driveFrame(revDrive, 'شرح ' + name, true) + '</div>'
+        : (isVideoFile(cur.youtube_url)
+            ? '<div class="night-block" id="blk-yt"><div class="night-block-head"><b>فيديو ملخص شرح المادة</b></div>' +
+              '<div class="night-video">' + seqPlayerHTML([nightPart(cur.youtube_url)], 'شرح ' + name, 'yt') + '</div></div>'
+            : '')))
       : '';
     var reviewBlock = revParts.length
       ? '<div class="night-block" id="blk-rev"><div class="night-block-head"><b>مراجعة شاملة</b></div><div class="night-video">' +
@@ -3351,6 +3362,7 @@
     });
     if (document.querySelector('[data-seq]')) {
       var cur0 = (S.nights || []).filter(function (r) { return r.subject_key === (S.nightSubject || ((S.nights || [])[0] || {}).subject_key); })[0];
+      if (cur0 && isVideoFile(cur0.youtube_url)) wireSeqPlayer([nightPart(cur0.youtube_url)], 'yt', { kind: 'review', subject_key: cur0.subject_key });
       if (cur0 && (cur0.review_parts || []).length) wireSeqPlayer(cur0.review_parts, 'rev', { kind: 'review', subject_key: cur0.subject_key });
       if (cur0 && (cur0.solution_parts || []).length) wireSeqPlayer(cur0.solution_parts, 'sol', { kind: 'solution', subject_key: cur0.subject_key });
       if (cur0 && (cur0.bank_solutions_parts || []).length) wireSeqPlayer(cur0.bank_solutions_parts, 'banksol', { kind: 'banksol', subject_key: cur0.subject_key });
