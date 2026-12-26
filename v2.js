@@ -3213,7 +3213,7 @@
     }
     if (!annSeekSeen()) {
       return '<div class="wrap"><div class="announce" role="status">' +
-        '<p>تم إضافة زرار −١٠ / +١٠ ثواني لكل فيديو، بناءً على اقتراح <b>sosasesraa</b></p>' +
+        '<p>تم إضافة زرار −١٠ / +١٠ ثواني لكل فيديو</p>' +
         '<span class="announce-btns">' +
           '<button class="btn ghost sm" id="ann-seek-go">اقترح المزيد</button>' +
           '<button class="btn ghost sm announce-x" id="ann-seek-x" aria-label="إغلاق الإعلان" title="إغلاق">✕</button>' +
