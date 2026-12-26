@@ -677,6 +677,15 @@
     } catch (e) { return []; }
   }
 
+  /* الفيديو اللي خلص: اسمه فوقه زي ما الطلب سمّاه، والمشغّل تحته — الطالب لازم
+     يشوف إن ده فيديو طلبه هو، مش مستطيل أسود من غير عنوان. */
+  function vreqVideo(r, player) {
+    var title = String(r.video_title || '').trim();
+    return '<div class="vreq-video" style="margin:.7rem 0">' +
+      (title ? '<p class="vreq-vtitle" style="margin:0 0 .35rem;font-weight:600;font-size:.92rem">' + esc(title) + '</p>' : '') +
+      player + '</div>';
+  }
+
   function vreqBar(r) {
     var pct = r.status === 'done' ? 100 : r.status === 'working' ? 66 : 33;
     return '<div class="vprog"><span class="vbar"><i style="width:' + pct + '%"></i></span>' +
@@ -689,10 +698,10 @@
   function vreqSay(r) {
     /* nothing is emailed from this setup, so the page never promises an email: the
        player on this row is the delivery */
-    if (vreqParts(r).length || String(r.video_url || '').trim()) return 'تم تنفيذ طلبك — الفيديو جاهز، شغّله من هنا.';
-    if (r.status === 'done') return 'تم تنفيذ طلبك.';
-    if (r.status === 'working') return 'جاري تنفيذ طلبك.';
-    return 'تم تأكيد طلبك. جاري تنفيذ طلبك.';
+    if (vreqParts(r).length || String(r.video_url || '').trim()) return 'فيديوك جاهز — شغّله من هنا.';
+    if (r.status === 'done') return 'طلبك خلص، والفيديو هيتحط هنا أول ما يترفع.';
+    if (r.status === 'working') return 'جاري تنفيذ طلبك — الفيديو هيظهر هنا أول ما يجهز.';
+    return 'طلبك اتأكد، وجاري تنفيذه — الفيديو هيظهر هنا.';
   }
 
   async function saveVideoRequest(sentence) {
@@ -775,7 +784,7 @@
     if (!/^https?:\/\//i.test(url)) { S.vreq.err = 'حط لينك http أو https سليم.'; render(); return; }
     var r = await sb.from('video_requests').update({ video_url: url, updated_at: new Date().toISOString() }).eq('id', id);
     if (r.error) { S.vreq.err = r.error.message || 'مش قادر أحفظ اللينك.'; render(); return; }
-    S.vreq.msg = 'اللينك اتحفظ. أول ما تحط الطلب «خلص» الإيميل بيروح لصاحب الطلب لوحده.';
+    S.vreq.msg = 'اللينك اتحفظ. أول ما تحط الطلب «خلص» الفيديو بيظهر لصاحب الطلب في «حسابي ← طلبات الفيديو».';
     await loadVideoRequests(); render();
   }
 
@@ -1773,7 +1782,7 @@
           (S.vreq.msg ? '<p class="hint">' + esc(S.vreq.msg) + '</p>' : '') +
           '<div class="actions"><button class="btn primary sm" id="req-send"' + (S.vreqBusy ? ' disabled' : '') + '>' +
           (S.vreqBusy ? 'بيبعت…' : 'ابعت طلب') + '</button></div></div>' : '') +
-        (S.selSent ? '<div class="selmsg"><p>طلبك قيد التنفيذ وهتشوفه في المكتبة ← المراجعات</p></div>' : '') +
+        (S.selSent ? '<div class="selmsg"><p>طلبك اتسجل. هتشوفه في «حسابي ← طلبات الفيديو»، والفيديو هيشتغل من هناك أول ما يجهز.</p></div>' : '') +
         '<div class="field f-lec">' +
           (S.subject ? '<div class="selrow">' +
             '<button class="btn ' + (S.selMode ? 'ghost' : 'primary') + ' exam-btn" id="sel-toggle">' + (S.selMode ? 'إلغاء الاختيار' : 'هل عندك امتحان؟') + '</button>' +
@@ -1868,12 +1877,11 @@
           return '<div class="row" id="vr-' + esc(r.id) + '"><span class="tag st-' + (r.status === 'done' ? 'approved' : r.status === 'working' ? 'pending' : 'rejected') + '">' +
             esc(vreqStatus(r.status)) + '</span><span class="t"><b>' + esc(r.sentence) + '</b>' + vreqBar(r) +
             (vreqParts(r).length
-              ? '<div class="night-video" style="margin:.7rem 0">' + seqPlayerHTML(vreqParts(r), 'مراجعة طلبك · محاضرات ' + String(r.lectures || ''), 'vreq' + String(r.id).slice(0, 8)) + '</div>'
+              ? vreqVideo(r, seqPlayerHTML(vreqParts(r), String(r.video_title || 'فيديو طلبك'), 'vreq' + String(r.id).slice(0, 8)))
               : (String(r.video_url || '').trim()
-                 ? '<div class="night-video" style="margin:.7rem 0">' +
-                     (/[.]mp4(?:[?#]|$)/i.test(String(r.video_url))
-                       ? fileVideo(r.video_url, String(r.video_title || 'فيديو طلبك'))
-                       : nightCard('', r.video_url, '', 'شوف الفيديو')) + '</div>'
+                 ? vreqVideo(r, /[.]mp4(?:[?#]|$)/i.test(String(r.video_url))
+                     ? fileVideo(r.video_url, String(r.video_title || 'فيديو طلبك'))
+                     : nightCard('', r.video_url, '', 'شغّل الفيديو'))
                  : '')) +
             '<small class="vreq-state">' + esc(vreqSay(r)) + '</small></span></div>';
         }).join('') + '</div>' : '<div class="empty"><p>مفيش طلبات. من «هل عندك امتحان؟» اختار محاضرات ودوس «اطلب فيديو».</p></div>') + '</section>' +
@@ -2092,12 +2100,8 @@
             ' · الجزء ' + ((r.lastPlay.part || 0) + 1) +
             (r.lastPlay.position_seconds ? ' · وقف عند ' + fmtClock(r.lastPlay.position_seconds) : '')
           : 'لسه ما اتشغّلش';
-        var state = (r.video_url ? 'الفيديو متحط' : 'مفيش لينك فيديو') + ' · ' + played + ' · ' +
-          (!mail ? 'مفيش إيميل على الحساب'
-            : r.notified_at ? 'الإيميل اتبعت لـ ' + String(r.notified_to || mail) + ' · ' + fmtDay(r.notified_at)
-            : r.notify_error ? 'مفيش إيميل: ' + r.notify_error
-            : 'الإيميل لسه مااتبعتش');
-        var warn = !mail || !!r.notify_error;
+        var state = (r.video_url ? 'الفيديو متحط' : 'مفيش لينك فيديو') + ' · ' + played;
+        var warn = false;
         return '<div class="row vreq-row"><span class="tag st-' + (r.status === 'done' ? 'approved' : r.status === 'working' ? 'pending' : 'rejected') + '">' +
             esc(vreqStatus(r.status)) + '</span>' +
           '<span class="t"><b>' + esc(r.sentence) + '</b><small><b class="who-name">' + esc(S.names[r.user_id] || 'طالب') + '</b> · ' + esc(subjLabel(r.subject)) + ' · ' + fmtDay(r.created_at) + '</small>' + vreqBar(r) +
