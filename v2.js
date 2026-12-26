@@ -2998,6 +2998,11 @@
           : nightCard('', chosen.url, '', 'افتح'))));
     return '<div class="night-block"' + (key === 'past' ? ' id="blk-exams"' : (key === 'prac' ? ' id="blk-prac"' : (key === 'banksol' ? ' id="blk-banksol"' : ''))) + '><div class="night-block-head"><b>' + esc(label) + '</b>' +
       (String(chosen.url || '').trim() ? '<a class="btn ghost sm night-open" href="' + esc(chosen.url) + '" target="_blank" rel="noopener">افتح في تاب</a>' : '') + '</div>' +
+      /* a YouTube item has no player bar to carry its own name, so the block prints the
+         item's title and the video's own length under the heading */
+      (ytId(chosen.url) && String(chosen.label || '').trim()
+        ? '<p class="hint night-yt-title" style="margin:.1rem 0 .55rem">' + esc(chosen.label) + (chosen.dur ? ' · ' + fmtClock(chosen.dur) : '') + '</p>'
+        : '') +
       (list.length > 1 ? '<div class="chips night-extras">' + list.map(function (e, i) {
         return '<button class="chip" data-nset="' + key + '" data-nidx="' + i + '" aria-pressed="' +
           (e === chosen) + '">' + esc(e.label) + '</button>';
