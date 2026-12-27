@@ -4635,7 +4635,7 @@
        document or a PDF on our own site both open in their own tab, never as a session */
     if (row && (row.drive || (row.category !== 'lecture' && !isVideo(row) && externalUrl(row)))) {
       recordOpen(id, 'open');
-      window.open(externalUrl(row.storage_path) || row.storage_path, '_blank', 'noopener');
+      openInPage(externalUrl(row.storage_path) || row.storage_path, row.title);
       return;
     }
     if (id) recordOpen(id, 'open');
