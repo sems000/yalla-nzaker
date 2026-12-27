@@ -28,9 +28,10 @@
     var app = document.getElementById('app') || document.body;
     app.innerHTML = '<div class="gate"><div class="card" role="alert">' +
       '<p class="eyebrow">يلا نذاكر</p>' +
-      '<h1 style="font-size:1.15rem;margin:.2rem 0 .6rem">الصفحة مش قادرة تفتح</h1>' +
-      '<p class="hint" style="margin:0 0 .8rem">حصلت مشكلة في تحميل الصفحة — غالبًا النت قطع، أو حاجة في المتصفح منعتها. جرّب تاني.</p>' +
-      '<div class="actions"><button class="btn primary" id="boot-retry">حاول تاني</button></div>' +
+      '<h1 style="font-size:1.15rem;margin:.2rem 0 .6rem">افتح اللينك في كروم</h1>' +
+      '      <p class="hint" style="margin:0 0 .5rem">المتصفح اللي فاتح اللينك ده مش بيدعم حاجة الموقع محتاجها. ده بيحصل غالبًا لما اللينك بيتفتح جوه واتساب أو تليجرام على أندرويد قديم، ومش مشكلة في النت.</p>' +
+      '      <p class="hint" style="margin:0 0 .8rem">افتح اللينك في كروم أو سفاري، وهتلاقي كل حاجة شغالة.</p>' +
+      '      <div class="actions"><button class="btn primary" id="boot-retry">حاول تاني</button><button class="btn ghost" id="boot-copy">انسخ اللينك</button></div>' +
       '</div></div>';
     var b = document.getElementById('boot-retry');
     if (b) b.onclick = function () { location.reload(); };
