@@ -639,3 +639,11 @@ html.night-reader-open{overflow:hidden}
 .seek-btn{font:inherit;font-size:.85rem;font-weight:600;min-height:44px;min-width:74px;padding:.4rem .8rem;
   border:1px solid var(--line-2);border-radius:12px;background:var(--panel);color:var(--ink);cursor:pointer}
 .seek-btn:hover{border-color:var(--acc);color:var(--acc-2)}
+
+/* --- 27 Dec: navigation friction on small screens --- */
+@media (max-width: 900px) {
+  .tabs { position: sticky; top: 0; z-index: 60; background: #f9fbfc; box-shadow: 0 2px 10px rgba(20,40,45,.07); }
+  .hero-intro .lede { display: none; }
+  .hero-intro h1 { font-size: 1.4rem; line-height: 1.35; margin: .15rem 0 .35rem; }
+  .hero-intro .eyebrow { margin: 0 0 .15rem; }
+}
