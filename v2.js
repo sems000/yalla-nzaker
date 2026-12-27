@@ -1324,7 +1324,8 @@
     if (!f) return;
     try {
       var u = await signed(f.storage_path);
-      window.open(u, '_blank', 'noopener');
+      var w = window.open(u, '_blank', 'noopener');
+      if (!w) openInPage(u, f.title);
     } catch (e) { S.adm.err = 'مش قادر أفتح الملف.'; render(); }
   }
 
