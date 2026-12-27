@@ -11,7 +11,7 @@
   /* config.js or the supabase bundle failing to load used to throw here and leave the
      page on «بحمّل…» forever. Say it in Arabic and give him a button instead. */
   if (!window.supabase || !SB_URL || !SB_KEY) {
-    bootFailed();
+    offlineBoot();
     return;
   }
   var sb = window.supabase.createClient(SB_URL, SB_KEY, {
@@ -1030,6 +1030,92 @@
     if (r.error) throw r.error;
     urls[path] = { url: r.data.signedUrl, exp: Date.now() + 3000000 };
     return r.data.signedUrl;
+  }
+
+  /* The supabase bundle is the only file the site needs a modern JS engine for, and an
+     in-app browser on an old Android refuses it: the whole page used to die on that one
+     script. Show what does not need an account instead of a dead card. */
+  function offlineBoot() {
+    var app = document.getElementById('app') || document.body;
+    var year = '1';
+    try { year = String(localStorage.getItem('yn.tt.year') || '1'); } catch (e) {}
+    var base = location.href.indexOf('http') === 0 ? location.href.replace(/[^/]*$/, '') : 'https://sems000.github.io/yalla-nzaker/';
+    app.innerHTML = '<div class="gate"><div class="card" role="alert">' +
+      '<p class="eyebrow">يلا نذاكر</p>' +
+      '<h1 style="font-size:1.1rem;margin:.2rem 0 .5rem">الموقع بيشتغل هنا بنص طاقته</h1>' +
+      '<p class="hint" style="margin:0 0 .5rem">المتصفح اللي فاتح اللينك ده مش بيدعم حاجة الموقع محتاجها. ده بيحصل غالبًا لما اللينك بيتفتح جوه واتساب أو تليجرام على أندرويد قديم.</p>' +
+      '<p class="hint" style="margin:0 0 .6rem">تسجيل الدخول والملفات اللي على السيرفر مش شغالين هنا. المواد والمحاضرات وكل ملف على درايف أو يوتيوب شغالين، وتحت.</p>' +
+      '<p class="hint" style="margin:0 0 .7rem"><b>افتح اللينك في كروم أو سفاري</b> وهتلاقي كل حاجة شغالة.</p>' +
+      '<div class="actions"><button class="btn primary" id="off-retry">حاول تاني</button>' +
+      '<button class="btn ghost" id="off-copy">انسخ اللينك</button></div>' +
+      '<p class="hint" id="off-copied" style="margin:.5rem 0 0;display:none">اتنسخ. افتح كروم والصقه في شريط العنوان.</p>' +
+      '</div></div><div class="wrap off-wrap" id="off-list"><p class="hint">بجيب المواد والمحاضرات…</p></div>';
+    var rt = document.getElementById('off-retry');
+    if (rt) rt.onclick = function () { location.reload(); };
+    var cp = document.getElementById('off-copy');
+    if (cp) cp.onclick = function () {
+      var done = document.getElementById('off-copied');
+      var show = function () { if (done) done.style.display = 'block'; };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(location.href).then(show, show); return; }
+      } catch (e) {}
+      try {
+        var t = document.createElement('textarea');
+        t.value = location.href; document.body.appendChild(t); t.select();
+        document.execCommand('copy'); document.body.removeChild(t); show();
+      } catch (e) { show(); }
+    };
+    fetch(base + 'library.json?x=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
+      var rows = (j && j.files) || [];
+      var mine = rows.filter(function (f) { return String(f.academic_year) === year; });
+      var list = document.getElementById('off-list');
+      if (!list) return;
+      if (!mine.length) { list.innerHTML = '<p class="hint">مش قادر أجيب قائمة المحاضرات دلوقتي. افتح اللينك في كروم.</p>'; return; }
+      var bySub = {}, order = [];
+      mine.forEach(function (f) {
+        var s = String(f.subject || 'من غير مادة');
+        if (!bySub[s]) { bySub[s] = []; order.push(s); }
+        bySub[s].push(f);
+      });
+      var ext = function (p) { return /^https?:\/\//i.test(String(p || '')) ? String(p) : ''; };
+      list.innerHTML = '<p class="hint" style="margin:0 0 .7rem">' + esc(String(mine.length)) + ' ملف في ' + esc(String(order.length)) + ' مادة.</p>' +
+        order.map(function (s) {
+          var fs = bySub[s];
+          return '<details class="off-subj"><summary>' + esc(s) + ' · ' + esc(String(fs.length)) + '</summary>' +
+            fs.map(function (f) {
+              var u = ext(f.storage_path);
+              return '<div class="off-row"><span>' + esc(f.title) + '</span>' +
+                (u ? '<button class="btn ghost sm" data-off-open="' + esc(u) + '" data-off-title="' + esc(f.title) + '">افتح</button>'
+                   : '<span class="hint">على السيرفر، محتاج تسجيل دخول</span>') + '</div>';
+            }).join('') + '</details>';
+        }).join('');
+      list.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-off-open]') : null;
+        if (!b) return;
+        openInPage(b.getAttribute('data-off-open'), b.getAttribute('data-off-title'));
+      });
+    }).catch(function () {
+      var list = document.getElementById('off-list');
+      if (list) list.innerHTML = '<p class="hint">مش قادر أجيب قائمة المحاضرات دلوقتي. افتح اللينك في كروم.</p>';
+    });
+  }
+
+  /* A lecture file opens inside the page. A popup opened after an await is refused by
+     in-app browsers, and a refused popup used to do nothing at all with no message. */
+  function openInPage(url, title) {
+    if (!url) return;
+    var old = document.getElementById('file-peek');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var d = document.createElement('div');
+    d.id = 'file-peek';
+    d.className = 'file-peek';
+    d.innerHTML = '<div class="file-peek-bar"><b>' + esc(title || 'الملف') + '</b>' +
+      '<a class="btn ghost sm" href="' + esc(url) + '" target="_blank" rel="noopener">افتح في تاب</a>' +
+      '<button class="btn sm" id="file-peek-x">قفل</button></div>' +
+      '<iframe src="' + esc(url) + '" title="' + esc(title || '') + '"></iframe>';
+    document.body.appendChild(d);
+    var x = document.getElementById('file-peek-x');
+    if (x) x.onclick = function () { if (d.parentNode) d.parentNode.removeChild(d); };
   }
 
   async function ai(body) {
