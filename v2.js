@@ -941,7 +941,7 @@
   }
   function counts(list) {
     var all = list || visible();
-    var vids = all.filter(isVideo).length;
+    var vids = all.filter(function (f) { return f && (f.category === 'video' || isVideoFile(externalUrl(f))); }).length;
     return { total: all.length, files: all.length - vids, videos: vids };
   }
   function countsLabel(list) {
