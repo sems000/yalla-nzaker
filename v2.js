@@ -477,6 +477,11 @@
   }
 
   function myYear() { return String((S.profile && S.profile.academic_year) || 1); }
+  function yearLabel() {
+    var y = myYear();
+    var m = { '1': 'السنة الأولى', '2': 'السنة التانية', '3': 'السنة التالتة', '4': 'السنة الرابعة' };
+    return m[y] || ('سنة ' + y);
+  }
   function isAdmin() { return !!(S.profile && S.profile.role === 'admin'); }
 
   // the student only ever sees his own year; an admin sees everything
@@ -1772,7 +1777,7 @@
           '<h1>نذاكر إيه النهاردة؟</h1>' +
           '<p class="lede">اختار المادة والمحاضرة، والمساعد يشرحلك هي بنفسه، وبعدها يفتحلك الملف والفيديو والأسئلة في نفس المكان.</p>' +
         '</div>' +
-        '<div class="field f-year"><span class="label">السنة الأولى</span>' + termBar() + '</div>' +
+        '<div class="field f-year"><span class="label">' + yearLabel() + '</span>' + termBar() + '</div>' +
         '<div class="field f-subj"><span class="label">المادة</span><div class="chips subj-grid">' +
           subs.map(function (n) { return '<button class="chip sub-chip" data-sub="' + esc(n) + '" aria-pressed="' + (S.subject === n) + '">' +
             '<img src="' + (SUBJ_IMG[n] || 'assets/mark.svg') + '" alt="" width="34" height="34">' +
@@ -4587,6 +4592,7 @@
     '- كل فكرة كبيرة معاها مثال محسوس من دنيا الطالب الدراسية (كود، جهاز، مسألة، رقم).\n' +
     '- امشي بنفس ترتيب المحاضرة وغطي كل حاجة فيها، خصوصًا اللي المحاضرة وقفت عندها.\n' +
     '- المصطلحات التقنية تفضل إنجليزي جوه الكلام العربي زي ما بيدرسها (CPU, RAM, pointer).\n' +
+    '- المصطلح الإنجليزي يتكتب إنجليزي زي ما هو، ومن غير «ال» ملزوقة في أوله: اكتب pointer أو الـ pointer، ومتكتبش المpointer.\n' +
     '- الطول على قد المحاضرة: لو محتاجة 2000 كلمة اكتبهم، ومتختصرهاش عشان تخلص.\n' +
     '- الأقسام بعناوين واضحة مسموحة، بس كل عنوان تحته شرح حقيقي مش عنوان وخلاص.\n';
 
