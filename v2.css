@@ -654,3 +654,14 @@ html.night-reader-open{overflow:hidden}
  /* the announcement banner is noise on a phone: hidden, not deleted */
  .announce { display: none !important; }
 }
+
+/* a lecture file opens inside the page: an in-app browser refuses the popup */
+.file-peek{position:fixed;inset:0;z-index:130;background:rgba(12,28,40,.92);display:flex;flex-direction:column;padding:.6rem}
+.file-peek-bar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.1rem .1rem .6rem;color:#fff}
+.file-peek-bar b{font-weight:800;font-size:.95rem;flex:1;min-width:0;color:#fff}
+.file-peek iframe{flex:1;width:100%;border:0;border-radius:12px;background:#fff}
+.off-wrap{padding:1rem 0 2rem}
+.off-subj{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin:0 0 .6rem;padding:.2rem .8rem}
+.off-subj summary{font-weight:800;cursor:pointer;padding:.55rem 0;font-size:.95rem}
+.off-row{display:flex;align-items:center;gap:.6rem;padding:.4rem 0;border-top:1px solid var(--line)}
+.off-row span{flex:1;min-width:0;font-size:.9rem}
