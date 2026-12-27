@@ -651,4 +651,6 @@ html.night-reader-open{overflow:hidden}
 /* the real view bar is .sitenav, not .tabs: keep it on screen while the page scrolls */
 @media (max-width: 900px) {
   .sitenav { position: sticky; top: 0; z-index: 60; background: #f9fbfc; padding-top: .35rem; padding-bottom: .35rem; box-shadow: 0 2px 10px rgba(20,40,45,.08); }
+ /* the announcement banner is noise on a phone: hidden, not deleted */
+ .announce { display: none !important; }
 }
