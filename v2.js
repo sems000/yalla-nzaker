@@ -4108,11 +4108,11 @@
     var x = lectureById(id);
     if (!x) return;
     var ext = externalUrl(x.storage_path);
-    if (ext) { window.open(ext, '_blank', 'noopener'); return; }
+    if (ext) { openInPage(ext, x.title); return; }
     try {
       var u = await signed(x.storage_path);
-      window.open(u, '_blank');
-    } catch (e) { S.error = 'مش قادر أفتح الملف ده.'; render(); }
+      openInPage(u, x.title);
+    } catch (e) { S.error = 'مش قادر أفتح الملف ده. لو اللينك مفتوح جوه واتساب أو تليجرام، افتحه في كروم.'; render(); }
   }
 
   function render() {
