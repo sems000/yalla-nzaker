@@ -35,6 +35,17 @@
       '</div></div>';
     var b = document.getElementById('boot-retry');
     if (b) b.onclick = function () { location.reload(); };
+    var c = document.getElementById('boot-copy');
+    if (c) c.onclick = function () {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(location.href); c.textContent = 'اتنسخ'; return; }
+      } catch (e) {}
+      try {
+        var t = document.createElement('textarea');
+        t.value = location.href; document.body.appendChild(t); t.select();
+        document.execCommand('copy'); document.body.removeChild(t); c.textContent = 'اتنسخ';
+      } catch (e) { c.textContent = location.href; }
+    };
   }
 
   var SUBJECTS = [
