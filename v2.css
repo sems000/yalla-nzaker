@@ -647,3 +647,8 @@ html.night-reader-open{overflow:hidden}
   .hero-intro h1 { font-size: 1.4rem; line-height: 1.35; margin: .15rem 0 .35rem; }
   .hero-intro .eyebrow { margin: 0 0 .15rem; }
 }
+
+/* the real view bar is .sitenav, not .tabs: keep it on screen while the page scrolls */
+@media (max-width: 900px) {
+  .sitenav { position: sticky; top: 0; z-index: 60; background: #f9fbfc; padding-top: .35rem; padding-bottom: .35rem; box-shadow: 0 2px 10px rgba(20,40,45,.08); }
+}
