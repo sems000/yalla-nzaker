@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '1798717780';
+  var BUILD = '1798719000';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -2527,6 +2527,12 @@
         if (j.ok) { var d = await j.json(); if (d && d.length) { S.nights = d; S.nightsErr = ''; } }
       } catch (e2) {}
     }
+    if (!YT_CH) {
+      try {
+        var yc = await fetch('./yt-chapters.json?v=' + BUILD, { cache: 'no-store' });
+        if (yc.ok) { var yd = await yc.json(); if (yd && typeof yd === 'object') YT_CH = yd; }
+      } catch (e3) {}
+    }
     if (!nightSeen()) S.nightNotice = true;
     if (S.view === 'nights' || S.nightNotice) render();
   }
@@ -2557,15 +2563,38 @@
   }
   /* The thumbnail is ours, served from the repo, so the first thing on a subject
      is a real picture even before anything is tapped; the player loads on tap. */
+  /* Chapter lists the channel itself published in the video's description, read
+     once and kept by video id. A video with no such list shows no strip at all:
+     a made-up jump point is worse than none. */
+  var YT_CH = null;
+  function ytChapters(url) {
+    var id = ytId(url);
+    if (!id || !YT_CH) return [];
+    var l = YT_CH[id];
+    if (!l || l.length < 2) return [];
+    return l.map(function (c) { return { t: Number(c[0]) || 0, title: String(c[1] || '') }; });
+  }
+  function ytStrip(url, title) {
+    var ch = ytChapters(url), id = ytId(url);
+    if (!ch.length) return '';
+    return '<div class="chips seq-chapters yt-chapters" data-ytid="' + esc(id) + '" data-yttitle="' + esc(title || '') + '">' + ch.map(function (c) {
+      return '<button type="button" class="chip seq-chap" data-ytseek="' + c.t + '" aria-pressed="false">' +
+        '<span class="ct" dir="ltr">' + fmtClock(c.t) + '</span> ' + esc(c.title) + '</button>';
+    }).join('') + '</div>';
+  }
+  /* the embed is another origin, so the only way to jump is to load it at that second */
+  function ytEmbedAt(id, t) { return ytEmbed(id) + (Number(t) > 0 ? '&start=' + Math.floor(t) + '&autoplay=1' : ''); }
+
   function ytFacade(key, vid, title) {
     return '<div class="night-player-shell"><button class="night-facade" type="button" data-yt="' + esc(vid) + '" data-yttitle="' + esc(title) + '">' +
       '<img src="files/' + esc(key) + '-video.jpg" alt="" loading="lazy" decoding="async">' +
-      '<span class="night-play" aria-hidden="true"></span></button>' + videoExpandButton() + '</div>';
+      '<span class="night-play" aria-hidden="true"></span></button>' + videoExpandButton() + '</div>' +
+      ytStrip('https://www.youtube.com/watch?v=' + vid, title);
   }
 
   function ytFrame(url, title) {
     var id = ytId(url);
-    return id ? '<div class="night-ratio night-player-shell"><iframe src="' + ytEmbed(id) + '" title="' + esc(title) + '" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>' + videoExpandButton() + '</div>' : '';
+    return id ? '<div class="night-ratio night-player-shell"><iframe src="' + ytEmbed(id) + '" title="' + esc(title) + '" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>' + videoExpandButton() + '</div>' + ytStrip(url, title) : '';
   }
   /* a PDF we host ourselves opens inside the page, the same way a Drive file does:
      the student should not have to leave the subject to read the summary */
@@ -2957,7 +2986,7 @@
         '<span class="seq-time" dir="ltr" id="seq-time-' + k + '">0:00 / ' + fmtClock(total) + '</span>' +
         '<a class="seq-dl" id="seq-dl-' + k + '" href="' + esc(partSrc(parts[0], qGet())) + '" target="_blank" rel="noopener" download aria-label="تنزيل الفيديو" title="تنزيل الفيديو">↓ تنزيل</a>' +
       '</div>' + videoExpandButton() +
-      (chaptersOf(parts).length ? '<div class="chips seq-chapters" data-for="' + k + '">' + chaptersOf(parts).map(function (c, i) {
+      (chaptersOf(parts).length > 1 ? '<div class="chips seq-chapters" data-for="' + k + '">' + chaptersOf(parts).map(function (c, i) {
         return '<button type="button" class="chip seq-chap" data-chap="' + c.t + '" aria-pressed="false">' +
           '<span class="ct" dir="ltr">' + fmtClock(c.t) + '</span> ' + esc(c.title || ('الجزء ' + (i + 1))) + '</button>';
       }).join('') + '</div>' : '') +
@@ -3105,6 +3134,7 @@
           };
         }
         v.addEventListener('timeupdate', mark);
+        v.addEventListener('seeked', mark);
         mark();
       }
     }
@@ -3323,6 +3353,7 @@
 
   var ANN_KEY = 'yn.ann.speed.v1';
   var ANN_SEEK_KEY = 'yn.ann.seek.v1';
+  var ANN_CH_KEY = 'yn.ann.chapters.v1';
   function annFlag(key, set) {
     try {
       var uid = (S.session && S.session.user && S.session.user.id) || '';
@@ -3334,9 +3365,20 @@
   function annDismiss() { annFlag(ANN_KEY, true); }
   function annSeekSeen() { return annFlag(ANN_SEEK_KEY, false); }
   function annSeekDismiss() { annFlag(ANN_SEEK_KEY, true); }
+  function annChSeen() { return annFlag(ANN_CH_KEY, false); }
+  function annChDismiss() { annFlag(ANN_CH_KEY, true); }
   /* واحد في المرة: أول إعلان لسه مااتقفلش بياخد المكان، ولما يتقفل بييجي اللي بعده.
      كل إعلان بيتقفل لوحده لنفس الحساب على الجهاز ده. */
   function announceHTML() {
+    /* أحدث إعلان الأول: الشابترز، وبعده التسريع، وبعده زرار ١٠ ثواني */
+    if (!annChSeen()) {
+      return '<div class="wrap"><div class="announce" role="status">' +
+        '<p>شابترز الفيديو بقت في فيديوهات ليالي الامتحان: دقايق المحاضرة ظاهرة، وتنط على الجزء اللي عايزه — بناءً على اقتراح <b>salmaosama2223</b></p>' +
+        '<span class="announce-btns">' +
+          '<button class="btn ghost sm" id="ann-ch-go">اقترح المزيد</button>' +
+          '<button class="btn ghost sm announce-x" id="ann-ch-x" aria-label="إغلاق الإعلان" title="إغلاق">✕</button>' +
+        '</span></div></div>';
+    }
     if (!annSeen()) {
       return '<div class="wrap"><div class="announce" role="status">' +
         '<p>تم إضافة ميزة تسريع الفيديو بناءً على اقتراح <b>basmalaaaehaab</b></p>' +
@@ -3472,6 +3514,33 @@
         shell.classList.add('night-ratio');
         b.replaceWith(box.querySelector('iframe'));
       };
+    });
+    document.querySelectorAll('.yt-chapters').forEach(function (strip) {
+      var id = strip.getAttribute('data-ytid');
+      var shell = strip.previousElementSibling;
+      var ttl = strip.getAttribute('data-yttitle') || '';
+      strip.querySelectorAll('[data-ytseek]').forEach(function (b) {
+        b.onclick = function () {
+          var t = Number(b.getAttribute('data-ytseek')) || 0;
+          if (!shell) return;
+          var src = ytEmbedAt(id, t);
+          var ifr = shell.querySelector('iframe');
+          if (ifr) {
+            ifr.src = src;
+          } else {
+            var f = document.createElement('iframe');
+            f.src = src; f.title = ttl;
+            f.setAttribute('allow', 'encrypted-media; picture-in-picture; autoplay');
+            f.setAttribute('allowfullscreen', '');
+            var btn = shell.querySelector('.night-facade');
+            if (btn) { shell.classList.add('night-ratio'); btn.replaceWith(f); }
+            else shell.appendChild(f);
+          }
+          strip.querySelectorAll('[data-ytseek]').forEach(function (x) {
+            x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+          });
+        };
+      });
     });
     document.querySelectorAll('[data-nextra]').forEach(function (b) {
       b.onclick = function () {
@@ -4188,7 +4257,7 @@
     if (S.recovery) { root.innerHTML = '' + recoveryHTML(); wireRecovery(); return; }
     if (!S.session) { root.innerHTML = '' + gateHTML(); wireGate(); return; }
     var body = S.view === 'admin' ? adminHTML() : S.view === 'account' ? accountHTML() : S.view === 'library' ? libraryHTML() : S.view === 'combo' ? comboHTML() : S.view === 'sugg' ? suggestionsHTML() : S.view === 'nights' ? nightsHTML() : S.view === 'session' ? sessionHTML() : homeHTML();
-    var showAnn = S.session && S.view !== 'sugg' && (!annSeen() || !annSeekSeen());
+    var showAnn = S.session && S.view !== 'sugg' && (!annChSeen() || !annSeen() || !annSeekSeen());
     var doneReq = (S.session && S.view !== 'sugg') ? vreqDoneRow() : null;
     root.innerHTML = '' + header() + (S.session ? navBar() : '') + (showAnn ? announceHTML() : '') +
       (doneReq ? vreqDoneHTML(doneReq) : '') + body;
@@ -4466,6 +4535,10 @@
     if (asg) asg.onclick = function () { annSeekDismiss(); S.suggErr = ''; S.suggMsg = ''; S.view = 'sugg'; render(); window.scrollTo(0, 0); };
     var asx = document.getElementById('ann-seek-x');
     if (asx) asx.onclick = function () { annSeekDismiss(); render(); };
+    var acg = document.getElementById('ann-ch-go');
+    if (acg) acg.onclick = function () { annChDismiss(); S.suggErr = ''; S.suggMsg = ''; S.view = 'sugg'; render(); window.scrollTo(0, 0); };
+    var acx = document.getElementById('ann-ch-x');
+    if (acx) acx.onclick = function () { annChDismiss(); render(); };
     var sf = document.getElementById('sugg-fab');
     if (sf) sf.onclick = function () { S.suggErr = ''; S.suggMsg = ''; S.view = 'sugg'; render(); window.scrollTo(0, 0); };
     var sg = document.getElementById('sugg-go');
