@@ -139,7 +139,7 @@
     up: { kind: 'lec', subject: '', no: '', title: '', busy: false, err: '', msg: '' },
     usage: null, usageBusy: false, act: null, views: {}, favs: {}, myOpens: [], myUploads: [], acctBusy: false,
     rejectFor: '', rejectWhy: '', outAsk: false, blockAsk: { id: '', to: false, email: '' }, vreq: { mine: [], all: [], err: '', msg: '', busy: false },
-    teachLang: 'ar', suggBusy: false, suggErr: '', suggMsg: '',
+    teachLang: 'ar', suggBusy: false, suggErr: '', suggMsg: '', examplesBusy: false, fromLessonCache: false, forceTeach: false,
     nights: null, nightsErr: '', nightSubject: '', nightNotice: false, nightExtra: '', nightPast: '', nightPrac: '', nightBanksol: '', nightSplit: ''
   };
   /* Drive read directly from the folder, so a file he drops in shows up on load.
@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '1798213350';
+  var BUILD = '1798717460';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -1533,6 +1533,31 @@
         return '<span class="chip sm">' + esc(num(f) < 9999 ? 'Lecture ' + num(f) : f.title) + (partOf(f) ? ' · ' + partOf(f) : '') + '</span>';
       }).join('') + '</div>' +
       plan + body + '</main>';
+  }
+
+  /* The explanation he already paid a call for is kept for a week, so re-opening the
+     same lecture (or coming back after a phone call) costs nothing and shows at once.
+     «حدّث الشرح» drops it and asks again. */
+  var LESSON_CACHE = 'yn_lesson_v1_';
+  function lessonCacheKey(id, lang) { return LESSON_CACHE + id + '_' + (lang || 'ar'); }
+  function lessonCacheGet(id, lang) {
+    try {
+      var raw = localStorage.getItem(lessonCacheKey(id, lang));
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.text || !o.t) return null;
+      if (Date.now() - o.t > 7 * 86400000) return null;
+      return String(o.text);
+    } catch (e) { return null; }
+  }
+  function cacheLesson(id, lang, text) {
+    try {
+      if (!id || !text) return;
+      localStorage.setItem(lessonCacheKey(id, lang), JSON.stringify({ t: Date.now(), text: String(text) }));
+    } catch (e) {}
+  }
+  function dropLesson(id, lang) {
+    try { localStorage.removeItem(lessonCacheKey(id, lang)); } catch (e) {}
   }
 
   /* what has already been written for this selection, so a reload or a closed tab
@@ -3578,8 +3603,31 @@
     [/\\left|\\right/g, ''], [/\\[()\[\]]/g, ''], [/\\[,;:! ]/g, ' '], [/\\([A-Za-z]+)/g, '$1'],
     [/\\\{/g, '{'], [/\\\}/g, '}'], [/\$\$/g, ''], [/\$/g, '']
   ];
+  /* The model sometimes slips into another language mid-answer (Chinese, Korean,
+     Russian, Thai). A student must never see that, so any run of a script this site
+     does not write in is dropped before the text is drawn. German uses the Latin
+     alphabet, so it cannot be removed here; the prompt below forbids it. */
+  var FOREIGN_SCRIPT = /[\u0400-\u04FF\u0900-\u0DFF\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u2E80-\u303F\u3040-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7AF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF]+/g;
+  /* German writes in the same alphabet as English, so a script test cannot see it.
+     A Latin run carrying two or more of these words is a German sentence that fell
+     into the answer, not a technical term, and it goes. */
+  var DE_WORDS = { und: 1, ist: 1, nicht: 1, 'für': 1, wird: 1, werden: 1, eine: 1, einen: 1, einem: 1, einer: 1, sind: 1, auch: 1, oder: 1, mit: 1, von: 1, zu: 1, sich: 1, dass: 1, beim: 1, zum: 1, zur: 1, der: 1, die: 1, das: 1, den: 1, dem: 1, des: 1, ein: 1 };
+  var LATIN_RUN = /[A-Za-z\u00C0-\u00FF][A-Za-z\u00C0-\u00FF'\u2019-]*(?:[ \t]+[A-Za-z\u00C0-\u00FF'\u2019-]+)*/g;
+  function dropGermanRuns(x) {
+    return x.replace(LATIN_RUN, function (run) {
+      var w = run.split(/[ \t]+/), hits = 0;
+      for (var i = 0; i < w.length; i++) if (DE_WORDS[w[i]] === 1) hits++;
+      return hits >= 2 ? ' ' : run;
+    });
+  }
+  function stripForeign(t) {
+    return dropGermanRuns(String(t == null ? '' : t)
+      .replace(FOREIGN_SCRIPT, ' '))
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/ ([،.؛:!؟])/g, '$1');
+  }
   function deTex(t) {
-    var x = String(t == null ? '' : t);
+    var x = stripForeign(t);
     if (x.indexOf('\\') < 0 && x.indexOf('$') < 0) return x;
     for (var i = 0; i < TEX.length; i++) x = x.replace(TEX[i][0], TEX[i][1]);
     return x;
@@ -3666,6 +3714,7 @@
     return '<div class="filters lang-row" style="margin-bottom:.8rem">' +
       '<button class="chip" data-lang="ar" aria-pressed="' + (S.teachLang !== 'en') + '">عربي + مصطلحات إنجليزية</button>' +
       '<button class="chip" data-lang="en" aria-pressed="' + (S.teachLang === 'en') + '">English</button>' +
+      (S.fromLessonCache ? '<button class="chip" data-teach-refresh="1" title="اطلب شرح جديد للمحاضرة دي">حدّث الشرح</button>' : '') +
       '</div>';
   }
 
@@ -3685,6 +3734,7 @@
       : ((lf && lf.size_bytes && lf.size_bytes > 10 * 1024 * 1024)
         ? '<p class="hint big-note">الملف كبير، والمساعد بيقرا أول جزء منه بس — الشرح ممكن ميغطيش آخر الملف.</p>' : '');
     return '<div class="lesson' + (S.teachLang === 'en' ? ' en' : '') + '">' + langBar() + bigNote +
+      (S.examplesBusy ? '<p class="hint" id="ex-busy">بضيف أمثلة محلولة على الشرح…</p>' : '') +
       (L.title ? '<h2>' + esc(L.title) + '</h2>' : '') +
       L.sections.map(function (s, i) {
         return '<div class="sec" id="sec-' + i + '"><h4>' + esc(s.heading) + '</h4><div class="prose">' + mdToHtml(s.body) + '</div></div>';
@@ -4368,10 +4418,16 @@
         if (to === 'ar' && S.lessonAr[S.lectureId]) {
           S.teachLang = 'ar'; S.lesson = S.lessonAr[S.lectureId]; S.error = ''; render(); return;
         }
-        S.teachLang = to; S.lesson = null; S.chat = []; S.error = '';
+        S.teachLang = to; S.lesson = null; S.chat = []; S.error = ''; S.fromLessonCache = false;
         teach();
       };
     });
+    var tr = document.querySelector('[data-teach-refresh]');
+    if (tr) tr.onclick = function () {
+      dropLesson(S.lectureId, S.teachLang);
+      S.forceTeach = true; S.lesson = null; S.fromLessonCache = false; S.chat = [];
+      teach();
+    };
     var so = document.getElementById('sugg-open');
     if (so) so.onclick = function () { S.suggErr = ''; S.suggMsg = ''; S.view = 'sugg'; render(); };
     var fd = document.getElementById('file-dl');
@@ -4663,6 +4719,7 @@
     var videoOnly = !!(lf && isVideo(lf));
     S.lectureId = id; S.view = 'session'; S.tab = videoOnly ? 'video' : 'teach';
     S.lesson = null; S.quiz = null; S.exam = null; S.sum = null; S.sumErr = ''; S.sumNote = ''; S.error = ''; S.quizErr = ''; S.chat = [];
+    S.examplesBusy = false; S.fromLessonCache = false; S.forceTeach = false;
     try { history.pushState({ lecture: id }, '', '?lecture=' + id); } catch (e) {}
     render();
     if (!videoOnly) teach();
@@ -4681,7 +4738,8 @@
     '- In any formula or problem, go step by step with numbers, and say why each step is there.\n' +
     '- Name the mistakes students usually make and the most common confusion in this lecture.\n' +
     '- Close with three points that, if I forget them, mean I lost the lecture.\n' +
-    'Write everything in English. Do not just list slide titles.';
+    'Write everything in English. Do not just list slide titles.\n' +
+    'English only: never mix in another language (no Chinese, German, Korean or French).';
 
   /* one content contract for the lecture explanation and the exam review, so the two
      cannot drift apart: both teach, neither lists the slides. */
@@ -4693,7 +4751,8 @@
     '- المصطلحات التقنية تفضل إنجليزي جوه الكلام العربي زي ما بيدرسها (CPU, RAM, pointer).\n' +
     '- المصطلح الإنجليزي يتكتب إنجليزي زي ما هو، ومن غير «ال» ملزوقة في أوله: اكتب pointer أو الـ pointer، ومتكتبش المpointer.\n' +
     '- الطول على قد المحاضرة: لو محتاجة 2000 كلمة اكتبهم، ومتختصرهاش عشان تخلص.\n' +
-    '- الأقسام بعناوين واضحة مسموحة، بس كل عنوان تحته شرح حقيقي مش عنوان وخلاص.\n';
+    '- الأقسام بعناوين واضحة مسموحة، بس كل عنوان تحته شرح حقيقي مش عنوان وخلاص.\n' +
+    '- اكتب عربي وإنجليزي بس. ممنوع أي كلمة أو حرف من لغة تانية (صيني، ألماني، كوري، روسي، فرنسي): الطالب مش بيفهمها وهتتلخبط.\n';
 
   var TEACH_PROMPT = TEACH_CONTRACT +
     'حتى لو المحاضرة قصيرة والشرح طلع قصير، لازم يبقى فيه مثال محلول واحد على الأقل بالأرقام أو الكود.\n' +
@@ -4791,6 +4850,17 @@
     var f = lectureById(S.lectureId);
     if (!f || S.loading === 'teach') return;
     if (isVideo(f)) { S.tab = 'teach'; S.error = NO_DOC; render(); return; }
+    /* the explanation he already has comes back without a call */
+    if (!S.forceTeach) {
+      var cachedText = lessonCacheGet(S.lectureId, S.teachLang);
+      if (cachedText) {
+        S.lesson = { title: f.title, sections: mdSections(cachedText), takeaway: '' };
+        S.fromLessonCache = true; S.examplesBusy = false; S.error = ''; S.loading = ''; S.readNote = '';
+        render();
+        return;
+      }
+    }
+    S.forceTeach = false; S.fromLessonCache = false; S.examplesBusy = false;
     S.loading = 'teach'; S.error = ''; S.readNote = ''; render();
     try {
       var extUrl = externalUrl(f.storage_path);
@@ -4806,8 +4876,12 @@
             var dt = await ai({ mode: 'chat', title: f.title, subject: f.subject,
               question: TEACH_PROMPT + '\n\nنص المحاضرة (صفحات ' + ex.pagesRead + ' من ' + ex.pagesTotal + '):\n' + ex.text });
             if (dt && dt.text) {
+              S.lesson = { title: f.title, sections: mdSections(dt.text), takeaway: '' };
+              S.loading = ''; S.examplesBusy = true; render();
               var dtText = await withExamples(dt.text, { title: f.title, subject: f.subject, body: ex.text });
+              S.examplesBusy = false;
               S.lesson = { title: f.title, sections: mdSections(dtText), takeaway: '' };
+              cacheLesson(S.lectureId, S.teachLang, dtText);
             }
             else S.error = 'المساعد مرجّعش شرح. جرّب تاني.';
             S.loading = ''; render(); return;
@@ -4823,7 +4897,10 @@
       // English is asked for through the chat prompt; the structured lesson stays Arabic
       if (S.teachLang === 'en') {
         var en = await ai({ mode: 'chat', title: f.title, subject: f.subject, url: u, question: TEACH_PROMPT_EN });
-        if (en.text) S.lesson = { title: f.title, sections: mdSections(en.text), takeaway: '' };
+        if (en.text) {
+          S.lesson = { title: f.title, sections: mdSections(en.text), takeaway: '' };
+          cacheLesson(S.lectureId, S.teachLang, en.text);
+        }
         else S.error = 'The assistant did not return an explanation. Try again.';
         S.loading = ''; render(); return;
       }
@@ -4832,8 +4909,15 @@
       var data = null;
       try { data = await ai({ mode: 'chat', title: f.title, subject: f.subject, url: u, question: TEACH_PROMPT }); } catch (e) { data = null; }
       if (data && data.text) {
+        /* show what came back straight away and let the examples pass improve it:
+           the student used to sit on the loader for the whole second call, which is
+           what made a lecture take about a minute to open */
+        S.lesson = { title: f.title, sections: mdSections(data.text), takeaway: '' };
+        S.loading = ''; S.examplesBusy = true; render();
         var dataText = await withExamples(data.text, { title: f.title, subject: f.subject, url: u });
+        S.examplesBusy = false;
         S.lesson = { title: f.title, sections: mdSections(dataText), takeaway: '' };
+        cacheLesson(S.lectureId, S.teachLang, dataText);
       }
       else {
         var d2 = await ai({ mode: 'teach', title: f.title, subject: f.subject, url: u });
@@ -4845,11 +4929,11 @@
           S.lesson = (fixed === flat) ? d2.lesson
             : { title: f.title, sections: mdSections(fixed), takeaway: '' };
         }
-        else if (d2 && d2.text) S.lesson = { title: f.title, sections: mdSections(d2.text), takeaway: '' };
+        else if (d2 && d2.text) { S.lesson = { title: f.title, sections: mdSections(d2.text), takeaway: '' }; cacheLesson(S.lectureId, S.teachLang, d2.text); }
         else S.error = 'المساعد مرجّعش شرح. جرّب تاني.';
       }
     } catch (e) { S.error = plainAiError(e, f); }
-    S.loading = ''; render();
+    S.loading = ''; S.examplesBusy = false; render();
   }
 
   function letterIndex(ch) {
@@ -5049,7 +5133,8 @@
       var u = extUrl ? directLink(extUrl) : await signed(f.storage_path);
       var d = await ai({ mode: 'chat', title: f.title, subject: f.subject, url: u,
         question: 'اكتب بالعربي المصري البسيط، من غير نجوم ولا تنسيق ماركداون (** أو *)، ' +
-          'وقوائم قصيرة بس لو لازمة. المصطلحات التقنية تفضل إنجليزي.\n\nسؤالي: ' + q });
+          'وقوائم قصيرة بس لو لازمة. المصطلحات التقنية تفضل إنجليزي. ' +
+          'عربي وإنجليزي بس — ممنوع أي كلمة من لغة تانية.\n\nسؤالي: ' + q });
       S.chat.push({ q: q, a: d.text || '' });
     } catch (e) { S.chat.push({ q: q, a: plainAiError(e, f) }); }
     S.chatBusy = false;
