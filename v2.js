@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '1798717460';
+  var BUILD = '1798717780';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -967,7 +967,12 @@
      kind except reviews — the same rule the results list applies, so the number after
      «من» is the set being searched and not a different one */
   function searchPool() {
-    return yearFiles().filter(function (f) { return !isVideo(f) || reviewRow(f); });
+    /* the same gate the browse list uses: a file that is waiting for review or was
+       rejected must never come back through search, or a student could find a row
+       that is hidden everywhere else (and see another student's unapproved upload) */
+    return yearFiles().filter(function (f) {
+      return !isPending(f) && f.status !== 'rejected' && (!isVideo(f) || reviewRow(f));
+    });
   }
   function countsLabelCompact(list) {
     var c = counts(list);
