@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '1798719000';
+  var BUILD = '1798720100';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -3130,7 +3130,10 @@
               acc3 += dd3; idx3 = q3;
             }
             load(idx3, t3 - acc3, !v.paused);
-            mark();
+            /* the jump is marked on the chip that was pressed: a paused seek into
+               unbuffered video can take a while to report itself, and the student
+               must not think the jump did nothing */
+            for (var b4 = 0; b4 < chapBtns.length; b4++) chapBtns[b4].setAttribute('aria-pressed', chapBtns[b4] === this ? 'true' : 'false');
           };
         }
         v.addEventListener('timeupdate', mark);
