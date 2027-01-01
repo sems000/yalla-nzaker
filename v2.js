@@ -1571,14 +1571,17 @@
      «حدّث الشرح» drops it and asks again. */
   /* v2: النسخة الأولانية كانت بتخزن شرح مقطوع وترجعه أسبوع كامل. تغيير المفتاح
      بيرمي المقطوع اللي متخزن على الأجهزة. */
-  var LESSON_CACHE = 'yn_lesson_v2_';
-  var LESSON_CACHE_OLD = 'yn_lesson_v1_';
+  var LESSON_CACHE = 'yn_lesson_v3_';
+  var LESSON_CACHE_OLD = ['yn_lesson_v1_', 'yn_lesson_v2_'];
   (function dropOldLessons() {
     try {
       var gone = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k && k.indexOf(LESSON_CACHE_OLD) === 0) gone.push(k);
+        if (!k) continue;
+        for (var j = 0; j < LESSON_CACHE_OLD.length; j++) {
+          if (k.indexOf(LESSON_CACHE_OLD[j]) === 0) { gone.push(k); break; }
+        }
       }
       gone.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
     } catch (e) {}
@@ -1594,9 +1597,16 @@
     if (/[(\[{=+\-*\/\\^,،:؛]$/.test(t)) return true; /* واقف على علامة أو عامل */
     var opens = (t.match(/[(\[{]/g) || []).length, closes = (t.match(/[)\]}]/g) || []).length;
     if (opens > closes) return true; /* قوس فاتح من غير قفل */
-    var last = t.slice(t.lastIndexOf('\n') + 1).trim();
-    if (last.length > 40 && !/[.!?؟…:)\]]$/.test(last)) return true; /* جملة واقفة في نصها */
     return false;
+  }
+
+  /* العقد بيطلب خاتمة قصيرة (٣ نقاط). شرح طويل مالوش خاتمة في آخره اتقطع قبل ما
+     يوصلها، حتى لو وقف على كلمة سليمة زي «الخطوة الأولى: نجيب تحويل cosh(2t)». */
+  var SUMMARY_RE = /(الخلاصة|خلاصة|أهم\s*٣|لو\s*نسيت|Takeaway|takeaway)/;
+  function noSummary(text) {
+    var t = String(text || '');
+    if (t.length < 800) return false;
+    return !SUMMARY_RE.test(t.slice(Math.floor(t.length * 0.6)));
   }
   function lessonCacheKey(id, lang) { return LESSON_CACHE + id + '_' + (lang || 'ar'); }
   function lessonCacheGet(id, lang) {
@@ -1625,7 +1635,13 @@
   async function completeLesson(text, ctx) {
     var out = String(text || '');
     S.cutNote = '';
-    for (var i = 0; i < 3 && cutOff(out); i++) {
+    /* a real cut gets up to 3 continuations; a missing closing summary gets one,
+       because the model sometimes just skips it and that call costs the student */
+    var hard = 0, soft = 0;
+    while (hard < 3) {
+      var isHard = cutOff(out);
+      if (!isHard && !noSummary(out)) break;
+      if (isHard) hard++; else { soft++; if (soft > 1) break; }
       var ask = 'الشرح اللي فات اتقطع في النص قبل ما يخلص. كمّل من آخر حرف بالظبط، ' +
         'من غير مقدمة ومن غير ما تعيد أي حاجة اتكتبت قبل كده. كمّل لحد آخر المحاضرة، ' +
         'واقفل بخلاصة قصيرة: 3 نقاط.\n\nآخر اللي اتكتب:\n' + out.slice(-1800);
