@@ -63,6 +63,8 @@
   .pv-src a{text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:40px}
   .pv-year{font:inherit;font-size:.9rem;padding:.55rem 1rem;border-radius:12px;border:1px solid var(--line-2);background:var(--panel);color:var(--ink-2);cursor:pointer;min-height:44px}
   .pv-year[aria-selected=true]{border-color:var(--acc);color:var(--acc-2);font-weight:600}
+  .pv-empty{background:var(--panel);border:1px dashed var(--line-2);border-radius:16px;padding:18px 16px;margin:0 0 28px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  .pv-empty p{margin:0;color:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -86,77 +88,9 @@
     <span>كل امتحانات الترم الأول · التواريخ والساعات من جدول الكلية الرسمي</span>
   </div>
 
-  <div class="pv-years" role="tablist" aria-label="السنة الدراسية">
-    <button class="pv-year" type="button" data-ty="1" role="tab">السنة الأولى</button>
-    <button class="pv-year" type="button" data-ty="2" role="tab">السنة التانية</button>
-  </div>
+  <div class="pv-years" id="tt-tabs" role="tablist" aria-label="السنة الدراسية"></div>
 
-  <section class="pv-year-sec" data-sec="1">
-  <div class="pv-count">
-    <span class="ic">⏳</span>
-    <p>مواعيد الامتحانات من جدول الكلية الرسمي</p>
-  </div>
-
-  <div class="pv-grid">
-    <article data-name="البرمجة" data-start="2026-12-24T09:30:00+02:00" data-end="2026-12-24T11:30:00+02:00" class="pv-ex past">
-      <div class="pv-row1"><div><span class="pv-name">البرمجة</span><span class="pv-code">ACS 141 · Programming 1</span></div><span class="pv-tag done">خلص</span></div>
-      <div class="pv-when"><span><b>الخميس ٢٤/١٢/٢٠٢٦</b></span><span>٩:٣٠ص — ١١:٣٠ص</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn ghost" href="./?view=nights&amp;subject=programming1" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-
-    <article data-name="أساسيات الحاسب" data-start="2026-12-28T09:30:00+02:00" data-end="2026-12-28T11:30:00+02:00" class="pv-ex">
-      <div class="pv-row1"><div><span class="pv-name">أساسيات الحاسب</span><span class="pv-code">ACS101 · Basics of Computer Science</span></div><span class="pv-tag soon">جاي</span></div>
-      <div class="pv-when"><span><b>الأتنين ٢٨/١٢/٢٠٢٦</b></span><span>٩:٣٠ص — ١١:٣٠ص</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject=basics_cs" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-
-    <article data-name="اللغة الإنجليزية" data-start="2026-12-31T09:30:00+02:00" data-end="2026-12-31T11:30:00+02:00" class="pv-ex">
-      <div class="pv-row1"><div><span class="pv-name">اللغة الإنجليزية</span><span class="pv-code">AHU111 · English-1</span></div><span class="pv-tag soon">جاي</span></div>
-      <div class="pv-when"><span><b>الخميس ٣١/١٢/٢٠٢٦</b></span><span>٩:٣٠ص — ١١:٣٠ص</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject=english1" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-
-    <article data-name="الرياضيات" data-start="2027-01-04T09:30:00+02:00" data-end="2027-01-04T11:30:00+02:00" class="pv-ex">
-      <div class="pv-row1"><div><span class="pv-name">الرياضيات</span><span class="pv-code">ABS111 · Math 1</span></div><span class="pv-tag soon">جاي</span></div>
-      <div class="pv-when"><span><b>الأتنين ٤/١/٢٠٢٧</b></span><span>٩:٣٠ص — ١١:٣٠ص</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject=math1" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-
-    <article data-name="الفيزياء" data-start="2027-01-11T09:30:00+02:00" data-end="2027-01-11T11:30:00+02:00" class="pv-ex">
-      <div class="pv-row1"><div><span class="pv-name">الفيزياء</span><span class="pv-code">ABS 121 · Physics 1</span></div><span class="pv-tag soon">جاي</span></div>
-      <div class="pv-when"><span><b>الأتنين ١١/١/٢٠٢٧</b></span><span>٩:٣٠ص — ١١:٣٠ص</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject=physics1" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-
-    <article data-name="الإلكترونيات" data-start="2027-01-14T09:30:00+02:00" data-end="2027-01-14T11:30:00+02:00" class="pv-ex">
-      <div class="pv-row1"><div><span class="pv-name">الإلكترونيات</span><span class="pv-code">ABS105 · Electronics</span></div><span class="pv-tag soon">جاي</span></div>
-      <div class="pv-when"><span><b>الخميس ١٤/١/٢٠٢٧</b></span><span>٩:٣٠ص — ١١:٣٠ص</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject=electronics" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-
-    <article data-name="الذكاء الاصطناعي" data-start="2027-01-17T12:30:00+02:00" data-end="2027-01-17T14:30:00+02:00" class="pv-ex">
-      <div class="pv-row1"><div><span class="pv-name">الذكاء الاصطناعي</span><span class="pv-code">UNI014E · Artificial Intelligence</span></div><span class="pv-tag soon">جاي</span></div>
-      <div class="pv-when"><span><b>الأحد ١٧/١/٢٠٢٧</b></span><span>١٢:٣٠م — ٢:٣٠م</span></div>
-      <div class="pv-meta"><span class="pv-tag plain">لجنة ١</span><span class="pv-tag plain">قاعة ١</span></div>
-      <div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject=ai" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>
-    </article>
-  </div>
-  </section>
-
-  <section class="pv-year-sec" data-sec="2" hidden>
-    <div class="pv-count"><span class="ic">⏳</span><p></p></div>
-    <div class="pv-src">
-      <a class="pv-btn ghost" href="./files/timetable/final-term1-2026-2027.pdf" target="_blank" rel="noopener">📄 جدول الكلية الرسمي (PDF)</a>
-      <span>الجدول اللي منه التواريخ والساعات والمكان — مستوى ٢، ترم أول ٢٠٢٦/٢٠٢٧.</span>
-    </div>
-    <div class="pv-grid" data-grid="2"></div>
-  </section>
+  <div id="tt-body"></div>
 </main>
 
 <script>
@@ -166,6 +100,18 @@
   function dstr(d){return DAYS[d.getDay()]+' '+ar(d.getDate())+'/'+ar(d.getMonth()+1)+'/'+ar(d.getFullYear());}
   function tstr(d){var h=d.getHours(),m=d.getMinutes(),suf=h<12?'ص':'م',h12=h%12;if(h12===0)h12=12;return ar(h12)+':'+ar(('0'+m).slice(-2))+suf;}
   function dd(a,b){var A=new Date(a.getFullYear(),a.getMonth(),a.getDate()),B=new Date(b.getFullYear(),b.getMonth(),b.getDate());return Math.round((A-B)/86400000);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+  /* السنة الأولى — مواعيد الترم الأول من جدول الكلية. */
+  var Y1 = [
+    { name:'البرمجة', code:'ACS 141 · Programming 1', start:'2026-12-24T09:30:00+02:00', end:'2026-12-24T11:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'programming1' },
+    { name:'أساسيات الحاسب', code:'ACS101 · Basics of Computer Science', start:'2026-12-28T09:30:00+02:00', end:'2026-12-28T11:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'basics_cs' },
+    { name:'اللغة الإنجليزية', code:'AHU111 · English-1', start:'2026-12-31T09:30:00+02:00', end:'2026-12-31T11:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'english1' },
+    { name:'الرياضيات', code:'ABS111 · Math 1', start:'2027-01-04T09:30:00+02:00', end:'2027-01-04T11:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'math1' },
+    { name:'الفيزياء', code:'ABS 121 · Physics 1', start:'2027-01-11T09:30:00+02:00', end:'2027-01-11T11:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'physics1' },
+    { name:'الإلكترونيات', code:'ABS105 · Electronics', start:'2027-01-14T09:30:00+02:00', end:'2027-01-14T11:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'electronics' },
+    { name:'الذكاء الاصطناعي', code:'UNI014E · Artificial Intelligence', start:'2027-01-17T12:30:00+02:00', end:'2027-01-17T14:30:00+02:00', hall:'لجنة ١', room:'قاعة ١', subj:'ai' }
+  ];
 
   /* السنة التانية — من جدول الكلية الرسمي (امتحان الفاينل، ترم أول ٢٠٢٦/٢٠٢٧،
      مستوى ٢ برنامج الذكاء الاصطناعي). اليوم والساعة والمكان زي ما هما مطبوعين في الـPDF. */
@@ -179,28 +125,40 @@
     { name:'قضايا مجتمعية', code:'UNI001 · Community Issues', start:'2027-01-17T09:30:00+02:00', end:'2027-01-17T11:30:00+02:00', room:'قاعة ١', subj:'' }
   ];
 
+  var YEARS = { '1': Y1, '2': Y2 };
+  var YEAR_NAME = { '1':'السنة الأولى', '2':'السنة التانية', '3':'السنة التالتة', '4':'السنة الرابعة' };
+
   function article(e){
     var st=new Date(e.start), en=new Date(e.end);
-    return '<article data-name="'+e.name+'" data-start="'+e.start+'" data-end="'+e.end+'" class="pv-ex">'+
-      '<div class="pv-row1"><div><span class="pv-name">'+e.name+'</span><span class="pv-code">'+e.code+'</span></div><span class="pv-tag soon"></span></div>'+
+    return '<article data-name="'+esc(e.name)+'" data-start="'+e.start+'" data-end="'+e.end+'" class="pv-ex">'+
+      '<div class="pv-row1"><div><span class="pv-name">'+esc(e.name)+'</span><span class="pv-code">'+esc(e.code)+'</span></div><span class="pv-tag soon"></span></div>'+
       '<div class="pv-when"><span><b>'+dstr(st)+'</b></span>'+(e.end?'<span>'+tstr(st)+' — '+tstr(en)+'</span>':'')+'</div>'+
-      (e.room?'<div class="pv-meta"><span class="pv-tag plain">'+e.room+'</span></div>':'')+
-      (e.subj?'<div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject='+e.subj+'" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>':'')+
+      '<div class="pv-meta">'+(e.hall?'<span class="pv-tag plain">'+esc(e.hall)+'</span>':'')+(e.room?'<span class="pv-tag plain">'+esc(e.room)+'</span>':'')+'</div>'+
+      (e.subj?'<div class="pv-foot"><a class="pv-btn primary" href="./?view=nights&amp;subject='+esc(e.subj)+'" style="text-decoration:none;display:inline-block">افتح المراجعة</a></div>':'')+
       '</article>';
   }
 
-  function grid(year){
-    var host=document.querySelector('[data-grid="'+year+'"]');
-    if(!host) return;
-    var list = year===2 ? Y2.filter(function(e){return e.start;}) : [];
-    host.innerHTML = list.map(article).join('');
+  /* سنة ملهاش جدول منزّل: بتقول كده صريح، ومبتعرضش جدول سنة تانية مكانها ومبتعدّش
+     امتحانات مش امتحاناتها. */
+  function emptyYear(year){
+    return '<div class="pv-count"><span class="ic">⏳</span><p>جدول '+YEAR_NAME[year]+' مش منزّل لسه</p></div>'+
+      '<div class="pv-empty"><p>امتحانات '+YEAR_NAME[year]+' مش على الموقع لحد دلوقتي.</p>'+
+      '<p class="hint">الجدول بيتنزّل هنا أول ما يبقى متاح للسنة دي — ومش بنعرض جدول سنة تانية مكانه.</p>'+
+      '<a class="pv-btn ghost" href="./" style="text-decoration:none;display:inline-block">ارجع للمكتبة</a></div>';
   }
 
-  function paint(year){
-    var sec=document.querySelector('.pv-year-sec[data-sec="'+year+'"]');
-    if(!sec) return;
+  function sectionHTML(year){
+    var list = YEARS[year];
+    if(!list || !list.length) return emptyYear(year);
+    return '<div class="pv-count"><span class="ic">⏳</span><p></p></div>'+
+      (year==='2' ? '<div class="pv-src"><a class="pv-btn ghost" href="./files/timetable/final-term1-2026-2027.pdf" target="_blank" rel="noopener">📄 جدول الكلية الرسمي (PDF)</a>'+
+        '<span>الجدول اللي منه التواريخ والساعات والمكان — مستوى ٢، ترم أول ٢٠٢٦/٢٠٢٧.</span></div>' : '')+
+      '<div class="pv-grid">'+list.map(article).join('')+'</div>';
+  }
+
+  function paint(host){
     var now=new Date(), next=null;
-    Array.prototype.forEach.call(sec.querySelectorAll('.pv-ex'),function(c){
+    Array.prototype.forEach.call(host.querySelectorAll('.pv-ex'),function(c){
       var st=new Date(c.getAttribute('data-start')), en=new Date(c.getAttribute('data-end'));
       if(!st.getTime()) return;
       var tag=c.querySelector('.pv-tag.soon, .pv-tag.done'), btn=c.querySelector('.pv-btn');
@@ -209,31 +167,54 @@
       var n=dd(st,now);
       if(tag){ tag.className='pv-tag soon'; tag.textContent = n<=0?'النهاردة':(n===1?'بكره':'بعد '+ar(n)+' أيام'); }
     });
-    var line=sec.querySelector('.pv-count p');
+    var line=host.querySelector('.pv-count p');
     if(!line) return;
     if(next){
       var n2=dd(next.start,now);
       var lead = n2<=0 ? 'النهاردة امتحان ' : (n2===1 ? 'بكره امتحان ' : 'فاضل '+ar(n2)+' أيام على ');
-      line.innerHTML = lead+'<b>'+next.name+'</b> — <b>'+dstr(next.start)+'</b>، '+tstr(next.start);
-    } else {
+      line.innerHTML = lead+'<b>'+esc(next.name)+'</b> — <b>'+dstr(next.start)+'</b>، '+tstr(next.start);
+    } else if(host.querySelector('.pv-ex')) {
       line.innerHTML = 'خلصت امتحانات الترم ده — بالتوفيق.';
     }
   }
 
-  function show(year){
-    document.querySelectorAll('.pv-year-sec').forEach(function(sec){
-      sec.hidden = sec.getAttribute('data-sec')!==String(year);
+  function tabsFor(years, active){
+    var host=document.getElementById('tt-tabs');
+    if(!host) return;
+    host.innerHTML = years.map(function(y){
+      return '<button class="pv-year" type="button" data-ty="'+y+'" role="tab" aria-selected="'+(String(y)===String(active))+'">'+YEAR_NAME[y]+'</button>';
+    }).join('');
+    Array.prototype.forEach.call(host.querySelectorAll('.pv-year'),function(b){
+      b.onclick=function(){ show(b.getAttribute('data-ty')); };
     });
-    document.querySelectorAll('.pv-year').forEach(function(b){
+  }
+
+  function show(year){
+    var body=document.getElementById('tt-body');
+    if(!body) return;
+    body.innerHTML = sectionHTML(String(year));
+    paint(body);
+    Array.prototype.forEach.call(document.querySelectorAll('#tt-tabs .pv-year'),function(b){
       b.setAttribute('aria-selected', b.getAttribute('data-ty')===String(year) ? 'true':'false');
     });
     try{ localStorage.setItem('yn.tt.year', String(year)); }catch(e){}
-    paint(year);
   }
 
   /* سنة الطالب: المكتبة بتخزّن بروفايله على الجهاز بمفتاح فيه id حسابه، فبنجيب الـid من
-     جلسة الدخول نفسها. طالب سنة أولى مايشوفش جدول سنة تانية، وطالب سنة تانية بيفتح على
-     جدوله من أول مرة. الأدمن مش متقيد. */
+     جلسة الدخول نفسها. الحساب من سنة الالتحاق وحد ١ سبتمبر، نفس حساب المكتبة — عشان
+     أول يناير مايزقش الطالب سنة لقدام في نص امتحاناته. الأدمن مش متقيد. */
+  function acadYear(p){
+    if(!p) return null;
+    var enrol=parseInt(p.enrolment_year,10);
+    if(enrol){
+      var d=new Date();
+      var start = d.getMonth()>=8 ? d.getFullYear() : d.getFullYear()-1;
+      var y = start - enrol + 1;
+      return String(y<1?1:y);
+    }
+    return p.academic_year ? String(p.academic_year) : null;
+  }
+
   function myProfile(){
     var uid=null;
     try{
@@ -268,23 +249,24 @@
     }catch(e4){}
     return any;
   }
+
   var me = myProfile() || {};
-  var meYear = me.academic_year ? String(me.academic_year) : null;
   var meAdmin = me.role === 'admin';
+  var meYear = acadYear(me);
 
   var want = new URLSearchParams(location.search).get('y');
   if(!want){ try{ want = localStorage.getItem('yn.tt.year'); }catch(e){} }
+  /* الطالب بيشوف سنته هو، ومهما كان اللي في اللينك */
   if(meYear && !meAdmin) want = meYear;
-  want = String(want||'1')==='2' ? '2' : '1';
-  if(meYear && !meAdmin && meYear!=='2'){
-    var t2=document.querySelector('.pv-year[data-ty="2"]');
-    if(t2){ t2.hidden=true; }
-  }
+  want = String(want||'1');
+  if(!/^[1-4]$/.test(want)) want = '1';
 
-  grid(1); grid(2);
-  document.querySelectorAll('.pv-year').forEach(function(b){
-    b.onclick=function(){ show(b.getAttribute('data-ty')); };
-  });
+  /* تاب لكل سنة ليها جدول، وسنة الطالب نفسها حتى لو ملهاش جدول بعد (بتشوف حالة صريحة) */
+  var tabs = (meYear && !meAdmin) ? [meYear] : ['1','2'];
+  if(tabs.indexOf(want)<0) tabs.push(want);
+  tabs.sort();
+
+  tabsFor(tabs, want);
   show(want);
 })();
 </script>

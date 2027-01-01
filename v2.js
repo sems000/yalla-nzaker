@@ -407,7 +407,7 @@
     /* the saved copy first, so a returning visit paints before the network */
     var cached = readLibCache(uid);
     if (cached) {
-      S.profile = cached.profile || null;
+      S.profile = withYear(cached.profile) || null;
       S.files = cached.files || [];
       S.drive = cached.drive || [];
       S.fromCache = true;
@@ -416,10 +416,10 @@
       render();
     }
     var head = await Promise.all([
-      sb.from('profiles_with_year').select('id,display_name,role,academic_year').eq('id', uid).maybeSingle(),
+      sb.from('profiles_with_year').select('id,display_name,role,academic_year,enrolment_year').eq('id', uid).maybeSingle(),
       sb.from('files').select('id,title,subject,category,academic_year,owner_id,storage_path,size_bytes,created_at,status,reject_reason').order('created_at', { ascending: false })
     ]);
-    S.profile = (head[0] && head[0].data) || null;
+    S.profile = withYear((head[0] && head[0].data) || null);
     S.files = (head[1] && head[1].data) || [];
     S.fromCache = false;
     S.countsReady = false;
@@ -489,6 +489,32 @@
   }
 
   function myYear() { return String((S.profile && S.profile.academic_year) || 1); }
+
+  /* السنة الدراسية بتتقلب أول ما تبدأ السنة الجديدة، مش أول يناير: سنة الطالب ثابتة
+     من سنة التحاقه وحد ١ سبتمبر. أول يناير ٢٠٢٧ كل الطلبة اتزقوا سنة لقدام في نص
+     امتحانات الترم ومكتبتهم فضيت. الـview في الداتابيز بيحسب academic_year بالسنة
+     الميلادية؛ هنا بنحسبها بسنة الدراسة، فأي view قديم أو غلط مايقدرش يفضي مكتبة حد
+     تاني. نفس الحساب متكرر في exams.html. */
+  var ACADEMIC_START_MONTH = 8; /* سبتمبر (٠ = يناير) */
+  function acadStartYear(now) {
+    var d = now || new Date();
+    return d.getMonth() >= ACADEMIC_START_MONTH ? d.getFullYear() : d.getFullYear() - 1;
+  }
+  function acadYearOf(enrolmentYear, now) {
+    var enrol = parseInt(enrolmentYear, 10);
+    if (!enrol || isNaN(enrol)) return 0;
+    var y = acadStartYear(now) - enrol + 1;
+    return y < 1 ? 1 : y;
+  }
+  /* بروفايل بنعيد حساب سنته من سنة الالتحاق؛ اللي مالوش سنة التحاق (نسخة قديمة في
+     الكاش، أو الأدمن) بيفضل زي ما هو */
+  function withYear(p) {
+    if (!p) return p;
+    if (String(p.role || '') === 'admin') return p;
+    var y = acadYearOf(p.enrolment_year);
+    if (y) p.academic_year = String(y);
+    return p;
+  }
   function yearLabel() {
     var y = myYear();
     var m = { '1': 'السنة الأولى', '2': 'السنة التانية', '3': 'السنة التالتة', '4': 'السنة الرابعة' };
