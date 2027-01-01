@@ -504,7 +504,7 @@
     var enrol = parseInt(enrolmentYear, 10);
     if (!enrol || isNaN(enrol)) return 0;
     var y = acadStartYear(now) - enrol + 1;
-    return y < 1 ? 1 : y;
+    return y < 1 ? 1 : (y > 4 ? 4 : y); /* نفس حد الداتابيز */
   }
   /* بروفايل بنعيد حساب سنته من سنة الالتحاق؛ اللي مالوش سنة التحاق (نسخة قديمة في
      الكاش، أو الأدمن) بيفضل زي ما هو */
@@ -4415,11 +4415,14 @@
       if (!r.data.session) { S.signin.err = 'اتأكد من الإيميل الأول وبعدها ادخل.'; render(); return; }
       S.session = r.data.session;
       // the year he picked becomes his enrolment year, and the profiles_with_year
-      // view turns that into academic_year: year N today = current year - (N - 1)
+      // the year he picks becomes his enrolment year, and the view turns that into
+      // academic_year with the same 1 September rule: year N = academic year - (N - 1).
+      // It used to use the calendar year, which put anyone signing up between January
+      // and August one year behind.
       if (S.signin.mode === 'up') {
         try {
           var y = parseInt(S.signin.year, 10) || 1;
-          var enrol = new Date().getFullYear() - (y - 1);
+          var enrol = acadStartYear() - (y - 1);
           await sb.from('profiles').update({ enrolment_year: enrol }).eq('id', r.data.session.user.id);
         } catch (e) { /* the default year is still there if this fails */ }
       }

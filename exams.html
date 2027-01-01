@@ -210,7 +210,7 @@
       var d=new Date();
       var start = d.getMonth()>=8 ? d.getFullYear() : d.getFullYear()-1;
       var y = start - enrol + 1;
-      return String(y<1?1:y);
+      return String(y<1?1:(y>4?4:y));
     }
     return p.academic_year ? String(p.academic_year) : null;
   }
