@@ -1068,6 +1068,11 @@
   }
 
   async function signed(path) {
+    /* A row that lives outside the bucket (Drive, GitHub Pages) has no object to sign.
+       Hand back its own address instead of asking the bucket for it: asking is what
+       turned the exam on every Drive-hosted lecture into "Object not found". */
+    var ext = externalUrl(path);
+    if (ext) return directLink(ext);
     if (urls[path] && urls[path].exp > Date.now() + 60000) return urls[path].url;
     var r = await sb.storage.from('library').createSignedUrl(path, 3600);
     if (r.error) throw r.error;
@@ -4183,9 +4188,11 @@
       var u = await signed(f.storage_path);
       var a = around(f);
       var src = [u];
+      /* a section or an old exam that cannot be read is dropped, not fatal: one
+         unreadable file used to fail the whole exam */
       var sec = bestSection(f, a);
-      if (sec) src.push(await signed(sec.storage_path));
-      if (a.exams.length) src.push(await signed(a.exams[0].storage_path));
+      if (sec) { try { src.push(await signed(sec.storage_path)); } catch (e) {} }
+      if (a.exams.length) { try { src.push(await signed(a.exams[0].storage_path)); } catch (e) {} }
       var data = await ai({ mode: 'exam', title: f.title, subject: f.subject, url: u, urls: src, count: E.size });
       var qs = (data.questions || []).slice(0, E.size);
       if (!qs.length) throw new Error('المساعد مرجّعش أسئلة من المحاضرة دي.');
