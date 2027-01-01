@@ -1571,8 +1571,8 @@
      «حدّث الشرح» drops it and asks again. */
   /* v2: النسخة الأولانية كانت بتخزن شرح مقطوع وترجعه أسبوع كامل. تغيير المفتاح
      بيرمي المقطوع اللي متخزن على الأجهزة. */
-  var LESSON_CACHE = 'yn_lesson_v3_';
-  var LESSON_CACHE_OLD = ['yn_lesson_v1_', 'yn_lesson_v2_'];
+  var LESSON_CACHE = 'yn_lesson_v4_';
+  var LESSON_CACHE_OLD = ['yn_lesson_v1_', 'yn_lesson_v2_', 'yn_lesson_v3_'];
   (function dropOldLessons() {
     try {
       var gone = [];
@@ -1604,9 +1604,11 @@
      يوصلها، حتى لو وقف على كلمة سليمة زي «الخطوة الأولى: نجيب تحويل cosh(2t)». */
   var SUMMARY_RE = /(الخلاصة|خلاصة|أهم\s*٣|لو\s*نسيت|Takeaway|takeaway)/;
   function noSummary(text) {
-    var t = String(text || '');
+    var t = String(text || '').replace(/\s+$/, '');
     if (t.length < 800) return false;
-    return !SUMMARY_RE.test(t.slice(Math.floor(t.length * 0.6)));
+    if (SUMMARY_RE.test(t.slice(-400))) return false;      /* خاتم في آخره: خلص */
+    var last = t.split('\n').pop().trim();                 /* آخر سطر واقف في نصه */
+    return !/[.!?؟…:)\]]$/.test(last);
   }
   function lessonCacheKey(id, lang) { return LESSON_CACHE + id + '_' + (lang || 'ar'); }
   function lessonCacheGet(id, lang) {
@@ -1650,7 +1652,7 @@
       var more = null;
       for (var attempt = 0; attempt < 2 && !more; attempt++) {
         try {
-          await new Promise(function (ok) { setTimeout(ok, attempt ? 6000 : 2000); });
+          await new Promise(function (ok) { setTimeout(ok, attempt ? 8000 : 3000); });
           more = await ai({ mode: 'chat', title: ctx.title, subject: ctx.subject, question: ask });
         } catch (e) { more = null; }
       }
