@@ -139,7 +139,7 @@
     up: { kind: 'lec', subject: '', no: '', title: '', busy: false, err: '', msg: '' },
     usage: null, usageBusy: false, act: null, views: {}, favs: {}, myOpens: [], myUploads: [], acctBusy: false,
     rejectFor: '', rejectWhy: '', outAsk: false, blockAsk: { id: '', to: false, email: '' }, vreq: { mine: [], all: [], err: '', msg: '', busy: false },
-    teachLang: 'ar', suggBusy: false, suggErr: '', suggMsg: '', examplesBusy: false, fromLessonCache: false, forceTeach: false,
+    teachLang: 'ar', suggBusy: false, suggErr: '', suggMsg: '', examplesBusy: false, fromLessonCache: false, forceTeach: false, cutNote: '',
     nights: null, nightsErr: '', nightSubject: '', nightNotice: false, nightExtra: '', nightPast: '', nightPrac: '', nightBanksol: '', nightSplit: ''
   };
   /* Drive read directly from the folder, so a file he drops in shows up on load.
@@ -1569,7 +1569,35 @@
   /* The explanation he already paid a call for is kept for a week, so re-opening the
      same lecture (or coming back after a phone call) costs nothing and shows at once.
      «حدّث الشرح» drops it and asks again. */
-  var LESSON_CACHE = 'yn_lesson_v1_';
+  /* v2: النسخة الأولانية كانت بتخزن شرح مقطوع وترجعه أسبوع كامل. تغيير المفتاح
+     بيرمي المقطوع اللي متخزن على الأجهزة. */
+  var LESSON_CACHE = 'yn_lesson_v2_';
+  var LESSON_CACHE_OLD = 'yn_lesson_v1_';
+  (function dropOldLessons() {
+    try {
+      var gone = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(LESSON_CACHE_OLD) === 0) gone.push(k);
+      }
+      gone.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    } catch (e) {}
+  })();
+
+  /* الدالة ليها حد لطول الرد، فمحاضرة طويلة بترجع مقطوعة في نص معادلة أو نص كود.
+     ده رد بايظ مش رد قصير: بنلقطه هنا، بنكمله من عند اللي وقف، وعمره مايتخزن
+     ناقص. */
+  function cutOff(text) {
+    var t = String(text || '').replace(/\s+$/, '');
+    if (!t) return false;
+    if ((t.match(/```/g) || []).length % 2 === 1) return true; /* كود فاتح من غير قفل */
+    if (/[(\[{=+\-*\/\\^,،:؛]$/.test(t)) return true; /* واقف على علامة أو عامل */
+    var opens = (t.match(/[(\[{]/g) || []).length, closes = (t.match(/[)\]}]/g) || []).length;
+    if (opens > closes) return true; /* قوس فاتح من غير قفل */
+    var last = t.slice(t.lastIndexOf('\n') + 1).trim();
+    if (last.length > 40 && !/[.!?؟…:)\]]$/.test(last)) return true; /* جملة واقفة في نصها */
+    return false;
+  }
   function lessonCacheKey(id, lang) { return LESSON_CACHE + id + '_' + (lang || 'ar'); }
   function lessonCacheGet(id, lang) {
     try {
@@ -1578,6 +1606,7 @@
       var o = JSON.parse(raw);
       if (!o || !o.text || !o.t) return null;
       if (Date.now() - o.t > 7 * 86400000) return null;
+      if (cutOff(o.text)) return null; /* مقطوع متخزن: نطلبه من الأول بدل ما نعرضه */
       return String(o.text);
     } catch (e) { return null; }
   }
@@ -1589,6 +1618,27 @@
   }
   function dropLesson(id, lang) {
     try { localStorage.removeItem(lessonCacheKey(id, lang)); } catch (e) {}
+  }
+
+  /* الشرح المقطوع بيتكمل من عند اللي وقف بدل ما يتعرض ويتخزن كإنه خلص. تلات
+     محاولات على الأكثر، وبعدها الطالب بيتقاله إنه وقف، و«حدّث الشرح» بيطلبه من الأول. */
+  async function completeLesson(text, ctx) {
+    var out = String(text || '');
+    S.cutNote = '';
+    for (var i = 0; i < 3 && cutOff(out); i++) {
+      var ask = 'الشرح اللي فات اتقطع في النص قبل ما يخلص. كمّل من آخر حرف بالظبط، ' +
+        'من غير مقدمة ومن غير ما تعيد أي حاجة اتكتبت قبل كده. كمّل لحد آخر المحاضرة، ' +
+        'واقفل بخلاصة قصيرة: 3 نقاط.\n\nآخر اللي اتكتب:\n' + out.slice(-1800);
+      try {
+        var more = await ai({ mode: 'chat', title: ctx.title, subject: ctx.subject, question: ask });
+        var add = (more && more.text) || '';
+        if (!add.replace(/\s/g, '')) break;
+        out = out.replace(/\s+$/, '') + '\n' + String(add).replace(/^\s+/, '');
+      } catch (e) { break; }
+    }
+    if (cutOff(out)) S.cutNote = 'الشرح طويل والمساعد وقف قبل آخر المحاضرة. دوس «حدّث الشرح» يطلبه من الأول.';
+    else cacheLesson(S.lectureId, S.teachLang, out);
+    return out;
   }
 
   /* what has already been written for this selection, so a reload or a closed tab
@@ -3817,7 +3867,7 @@
     return '<div class="filters lang-row" style="margin-bottom:.8rem">' +
       '<button class="chip" data-lang="ar" aria-pressed="' + (S.teachLang !== 'en') + '">عربي + مصطلحات إنجليزية</button>' +
       '<button class="chip" data-lang="en" aria-pressed="' + (S.teachLang === 'en') + '">English</button>' +
-      (S.fromLessonCache ? '<button class="chip" data-teach-refresh="1" title="اطلب شرح جديد للمحاضرة دي">حدّث الشرح</button>' : '') +
+      '<button class="chip" data-teach-refresh="1" title="اطلب شرح جديد للمحاضرة دي">حدّث الشرح</button>' +
       '</div>';
   }
 
@@ -3836,7 +3886,8 @@
       ? '<p class="hint big-note">' + esc(S.readNote) + '</p>'
       : ((lf && lf.size_bytes && lf.size_bytes > 10 * 1024 * 1024)
         ? '<p class="hint big-note">الملف كبير، والمساعد بيقرا أول جزء منه بس — الشرح ممكن ميغطيش آخر الملف.</p>' : '');
-    return '<div class="lesson' + (S.teachLang === 'en' ? ' en' : '') + '">' + langBar() + bigNote +
+    var cutNote = S.cutNote ? '<p class="hint big-note">' + esc(S.cutNote) + '</p>' : '';
+    return '<div class="lesson' + (S.teachLang === 'en' ? ' en' : '') + '">' + langBar() + bigNote + cutNote +
       (S.examplesBusy ? '<p class="hint" id="ex-busy">بضيف أمثلة محلولة على الشرح…</p>' : '') +
       (L.title ? '<h2>' + esc(L.title) + '</h2>' : '') +
       L.sections.map(function (s, i) {
@@ -4826,7 +4877,7 @@
     var videoOnly = !!(lf && isVideo(lf));
     S.lectureId = id; S.view = 'session'; S.tab = videoOnly ? 'video' : 'teach';
     S.lesson = null; S.quiz = null; S.exam = null; S.sum = null; S.sumErr = ''; S.sumNote = ''; S.error = ''; S.quizErr = ''; S.chat = [];
-    S.examplesBusy = false; S.fromLessonCache = false; S.forceTeach = false;
+    S.examplesBusy = false; S.fromLessonCache = false; S.forceTeach = false; S.cutNote = '';
     try { history.pushState({ lecture: id }, '', '?lecture=' + id); } catch (e) {}
     render();
     if (!videoOnly) teach();
@@ -4858,6 +4909,7 @@
     '- المصطلحات التقنية تفضل إنجليزي جوه الكلام العربي زي ما بيدرسها (CPU, RAM, pointer).\n' +
     '- المصطلح الإنجليزي يتكتب إنجليزي زي ما هو، ومن غير «ال» ملزوقة في أوله: اكتب pointer أو الـ pointer، ومتكتبش المpointer.\n' +
     '- الطول على قد المحاضرة: لو محتاجة 2000 كلمة اكتبهم، ومتختصرهاش عشان تخلص.\n' +
+    '- أي نتيجة رياضية نهائية، راجعها قبل ما تكتبها (بالتعويض أو بالخطوة العكسية)، ومتكتبش ناتج مش متأكد منه.\n' +
     '- الأقسام بعناوين واضحة مسموحة، بس كل عنوان تحته شرح حقيقي مش عنوان وخلاص.\n' +
     '- اكتب عربي وإنجليزي بس. ممنوع أي كلمة أو حرف من لغة تانية (صيني، ألماني، كوري، روسي، فرنسي): الطالب مش بيفهمها وهتتلخبط.\n';
 
@@ -4962,7 +5014,7 @@
       var cachedText = lessonCacheGet(S.lectureId, S.teachLang);
       if (cachedText) {
         S.lesson = { title: f.title, sections: mdSections(cachedText), takeaway: '' };
-        S.fromLessonCache = true; S.examplesBusy = false; S.error = ''; S.loading = ''; S.readNote = '';
+        S.fromLessonCache = true; S.examplesBusy = false; S.error = ''; S.loading = ''; S.readNote = ''; S.cutNote = '';
         render();
         return;
       }
@@ -4985,10 +5037,9 @@
             if (dt && dt.text) {
               S.lesson = { title: f.title, sections: mdSections(dt.text), takeaway: '' };
               S.loading = ''; S.examplesBusy = true; render();
-              var dtText = await withExamples(dt.text, { title: f.title, subject: f.subject, body: ex.text });
+              var dtText = await completeLesson(await withExamples(dt.text, { title: f.title, subject: f.subject, body: ex.text }), { title: f.title, subject: f.subject });
               S.examplesBusy = false;
               S.lesson = { title: f.title, sections: mdSections(dtText), takeaway: '' };
-              cacheLesson(S.lectureId, S.teachLang, dtText);
             }
             else S.error = 'المساعد مرجّعش شرح. جرّب تاني.';
             S.loading = ''; render(); return;
@@ -5005,8 +5056,8 @@
       if (S.teachLang === 'en') {
         var en = await ai({ mode: 'chat', title: f.title, subject: f.subject, url: u, question: TEACH_PROMPT_EN });
         if (en.text) {
-          S.lesson = { title: f.title, sections: mdSections(en.text), takeaway: '' };
-          cacheLesson(S.lectureId, S.teachLang, en.text);
+          var enText = await completeLesson(en.text, { title: f.title, subject: f.subject });
+          S.lesson = { title: f.title, sections: mdSections(enText), takeaway: '' };
         }
         else S.error = 'The assistant did not return an explanation. Try again.';
         S.loading = ''; render(); return;
@@ -5021,10 +5072,9 @@
            what made a lecture take about a minute to open */
         S.lesson = { title: f.title, sections: mdSections(data.text), takeaway: '' };
         S.loading = ''; S.examplesBusy = true; render();
-        var dataText = await withExamples(data.text, { title: f.title, subject: f.subject, url: u });
+        var dataText = await completeLesson(await withExamples(data.text, { title: f.title, subject: f.subject, url: u }), { title: f.title, subject: f.subject });
         S.examplesBusy = false;
         S.lesson = { title: f.title, sections: mdSections(dataText), takeaway: '' };
-        cacheLesson(S.lectureId, S.teachLang, dataText);
       }
       else {
         var d2 = await ai({ mode: 'teach', title: f.title, subject: f.subject, url: u });
@@ -5036,7 +5086,10 @@
           S.lesson = (fixed === flat) ? d2.lesson
             : { title: f.title, sections: mdSections(fixed), takeaway: '' };
         }
-        else if (d2 && d2.text) { S.lesson = { title: f.title, sections: mdSections(d2.text), takeaway: '' }; cacheLesson(S.lectureId, S.teachLang, d2.text); }
+        else if (d2 && d2.text) {
+          var d2Text = await completeLesson(d2.text, { title: f.title, subject: f.subject });
+          S.lesson = { title: f.title, sections: mdSections(d2Text), takeaway: '' };
+        }
         else S.error = 'المساعد مرجّعش شرح. جرّب تاني.';
       }
     } catch (e) { S.error = plainAiError(e, f); }
