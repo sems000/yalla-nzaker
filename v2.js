@@ -1645,12 +1645,18 @@
       var ask = 'الشرح اللي فات اتقطع في النص قبل ما يخلص. كمّل من آخر حرف بالظبط، ' +
         'من غير مقدمة ومن غير ما تعيد أي حاجة اتكتبت قبل كده. كمّل لحد آخر المحاضرة، ' +
         'واقفل بخلاصة قصيرة: 3 نقاط.\n\nآخر اللي اتكتب:\n' + out.slice(-1800);
-      try {
-        var more = await ai({ mode: 'chat', title: ctx.title, subject: ctx.subject, question: ask });
-        var add = (more && more.text) || '';
-        if (!add.replace(/\s/g, '')) break;
-        out = out.replace(/\s+$/, '') + '\n' + String(add).replace(/^\s+/, '');
-      } catch (e) { break; }
+      /* the provider rate-limits a burst: the continuation is the third call in a
+         few seconds, so it waits, and one refusal is retried before giving up */
+      var more = null;
+      for (var attempt = 0; attempt < 2 && !more; attempt++) {
+        try {
+          await new Promise(function (ok) { setTimeout(ok, attempt ? 6000 : 2000); });
+          more = await ai({ mode: 'chat', title: ctx.title, subject: ctx.subject, question: ask });
+        } catch (e) { more = null; }
+      }
+      var add = (more && more.text) || '';
+      if (!add.replace(/\s/g, '')) break;
+      out = out.replace(/\s+$/, '') + '\n' + String(add).replace(/^\s+/, '');
     }
     if (cutOff(out)) S.cutNote = 'الشرح طويل والمساعد وقف قبل آخر المحاضرة. دوس «حدّث الشرح» يطلبه من الأول.';
     else cacheLesson(S.lectureId, S.teachLang, out);
@@ -5090,8 +5096,14 @@
            the student used to sit on the loader for the whole second call, which is
            what made a lecture take about a minute to open */
         S.lesson = { title: f.title, sections: mdSections(data.text), takeaway: '' };
-        S.loading = ''; S.examplesBusy = true; render();
-        var dataText = await completeLesson(await withExamples(data.text, { title: f.title, subject: f.subject, url: u }), { title: f.title, subject: f.subject });
+        S.loading = ''; render();
+        /* finish the answer first, then ask for the examples: the rewrite is another
+           long answer, and running it on a cut-off one wasted a call and got cut too */
+        var first = await completeLesson(data.text, { title: f.title, subject: f.subject });
+        S.lesson = { title: f.title, sections: mdSections(first), takeaway: '' };
+        S.examplesBusy = true; render();
+        var improved = await withExamples(first, { title: f.title, subject: f.subject, url: u });
+        var dataText = (improved === first) ? first : await completeLesson(improved, { title: f.title, subject: f.subject });
         S.examplesBusy = false;
         S.lesson = { title: f.title, sections: mdSections(dataText), takeaway: '' };
       }
