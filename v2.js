@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '202701021112';
+  var BUILD = '202701021117';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -5624,13 +5624,17 @@
       var f = lectureById(node.getAttribute('data-lecid'));
       if (!f) return;
       var ep = extParts(externalUrl(f));
-      if (!ep.src) return;
-      var parts = [{ url: ep.src, light: ep.light, poster: ep.poster, chapters: parseChapters(ep.chapters) }];
+      /* a lecture whose file sits on the bucket has no external link: its part names the
+         stored path and the player signs it, exactly like the release-hosted ones */
+      var parts = ep.src
+        ? [{ url: ep.src, light: ep.light, poster: ep.poster, chapters: parseChapters(ep.chapters) }]
+        : (String(f.storage_path || '').trim() ? [{ path: f.storage_path, poster: ep.poster }] : []);
+      if (!parts.length) return;
       try {
         wireSeqPlayer(parts, key, { kind: 'lecture', subject_key: f.subject, file_id: f.id });
       } catch (e) {
         /* the page must never lose a video to a player bug: fall back to its own controls */
-        node.innerHTML = '<video controls playsinline preload="metadata" src="' + esc(ep.src) + '"></video>';
+        if (ep.src) node.innerHTML = '<video controls playsinline preload="metadata" src="' + esc(ep.src) + '"></video>';
         return;
       }
       var live = document.getElementById('seq-video-' + key);
