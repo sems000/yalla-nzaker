@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '202701021117';
+  var BUILD = '202701021310';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -896,6 +896,12 @@
     if (/^https?:\/\//i.test(su)) return su;
     var p = String(f.storage_path || '');
     return p.indexOf('external:') === 0 ? p.slice(9) : null;
+  }
+  /* Files moved off the bucket live on our own Pages host (sems000.github.io/daftar-files).
+     That is the same origin, so the reader fetches them exactly like a bucket file and the
+     student keeps the in-page reader; anything else outside the site still opens in a tab. */
+  function isOwnFileHost(u) {
+    return /^https?:\/\/sems000\.github\.io\//i.test(String(u || ''));
   }
   /* a row is a video when its category says so, or when it links out to one. A Drive
      document that the folder listing brings in is a document, not a video: counting it
@@ -4098,7 +4104,7 @@
          reader cannot fetch it (Drive sends no CORS header), so signing it was a dead end */
       if (fUrl && isDrive(fUrl)) return tools + '<div class="vid-frame vid-drive" style="aspect-ratio:auto;height:78vh">' +
         '<iframe src="' + esc(drivePreview(fUrl)) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe></div>';
-      if (fUrl) return tools + '<div class="empty">الملف ده على لينك برّه الموقع — افتحه من الزرار فوق.</div>';
+      if (fUrl && !isOwnFileHost(fUrl)) return tools + '<div class="empty">الملف ده على لينك برّه الموقع — افتحه من الزرار فوق.</div>';
       return tools + '<div id="pdfhost" style="min-height:60vh"></div>';
     }
     if (S.tab === 'video') {
