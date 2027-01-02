@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '202701021310';
+  var BUILD = '202701021315';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -4996,7 +4996,9 @@
        the same way a row that came from the Drive folder listing does. */
     /* a non-lecture that lives somewhere else is browsed where it lives: a Drive
        document or a PDF on our own site both open in their own tab, never as a session */
-    if (row && (row.drive || (row.category !== 'lecture' && !isVideo(row) && externalUrl(row)))) {
+    /* a file on our own Pages host is still ours: it opens as a session with the
+       in-page reader, exactly like a bucket file, instead of the peek iframe */
+    if (row && (row.drive || (row.category !== 'lecture' && !isVideo(row) && externalUrl(row) && !isOwnFileHost(externalUrl(row))))) {
       recordOpen(id, 'open');
       openInPage(externalUrl(row.storage_path) || row.storage_path, row.title);
       return;
