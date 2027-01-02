@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '1798800000';
+  var BUILD = '1798881000';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -2993,6 +2993,27 @@
     var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), ss = t % 60;
     return (h ? h + ':' : '') + (m < 10 && h ? '0' : '') + m + ':' + (ss < 10 ? '0' : '') + ss;
   }
+  /* A chapter chip: the time it jumps to, and the title when there is a real one.
+     A row that carries no chapter list shows the time alone rather than a name
+     nobody wrote: «الجزء ٣» would be a title the video never had. */
+  function chapChips(chaps, withTitle) {
+    return (chaps || []).map(function (c) {
+      var t = String(c.title || '').trim();
+      return '<button type="button" class="chip seq-chap" data-chap="' + (Number(c.t) || 0) + '" aria-pressed="false">' +
+        '<span class="ct" dir="ltr">' + fmtClock(c.t) + '</span>' + (withTitle && t ? ' ' + esc(t) : '') + '</button>';
+    }).join('');
+  }
+  /* No chapter list in the data: cut the video by its own real length. The step grows
+     with the video so the strip stays a handful of readable jumps (about 8–16), and
+     every jump point is an exact second of the file, labelled with that second. */
+  function timeChapters(total) {
+    var steps = [60, 120, 300, 600, 900, 1200, 1800];
+    var step = steps[steps.length - 1];
+    for (var i = 0; i < steps.length; i++) { if (total / steps[i] <= 16) { step = steps[i]; break; } }
+    var out = [];
+    for (var t = 0; t < total - 15; t += step) out.push({ t: t, title: '' });
+    return out;
+  }
   /* One row per viewing, written when playback starts and updated when he pauses or
      leaves. Never on a timer. Failure is silent: a play that cannot be recorded must
      not stop the video. */
@@ -3028,7 +3049,7 @@
   /* Playback speed. The choice lasts for the visit (sessionStorage), not forever,
      and it is re-applied to the video element on every part change: a new source
      resets playbackRate, so the rate has to be set again after each load. */
-  var SEQ_RATES = [1, 1.25, 1.5, 2];
+  var SEQ_RATES = [0.75, 1, 1.25, 1.5, 2];
   function rateGet() {
     try {
       var r = Number(window.sessionStorage.getItem('yn.rate'));
@@ -3079,6 +3100,8 @@
         (headPoster ? ' poster="' + esc(headPoster) + '"' : '') + '></video>' +
       '<div class="seq-bar">' +
         '<button class="btn primary sm seq-play" id="seq-play-' + k + '" aria-label="تشغيل">▶</button>' +
+        '<button type="button" class="seq-sk" id="seq-b10-' + k + '" data-sk="-10" aria-label="رجّع ١٠ ثواني" title="رجّع ١٠ ثواني">−١٠</button>' +
+        '<button type="button" class="seq-sk" id="seq-f10-' + k + '" data-sk="10" aria-label="قدّم ١٠ ثواني" title="قدّم ١٠ ثواني">+١٠</button>' +
         '<input class="seq-seek" id="seq-seek-' + k + '" type="range" min="0" max="' + Math.round(total) + '" value="0" step="1" aria-label="مقدّم الفيديو">' +
         '<select class="seq-rate" id="seq-rate-' + k + '" aria-label="سرعة التشغيل">' +
           SEQ_RATES.map(function (r) { return '<option value="' + r + '">' + r + '×</option>'; }).join('') +
@@ -3091,10 +3114,9 @@
         '<span class="seq-time" dir="ltr" id="seq-time-' + k + '">0:00 / ' + fmtClock(total) + '</span>' +
         '<a class="seq-dl" id="seq-dl-' + k + '" href="' + esc(partSrc(parts[0], qGet())) + '" target="_blank" rel="noopener" download aria-label="تنزيل الفيديو" title="تنزيل الفيديو">↓ تنزيل</a>' +
       '</div>' + videoExpandButton() +
-      (chaptersOf(parts).length > 1 ? '<div class="chips seq-chapters" data-for="' + k + '">' + chaptersOf(parts).map(function (c, i) {
-        return '<button type="button" class="chip seq-chap" data-chap="' + c.t + '" aria-pressed="false">' +
-          '<span class="ct" dir="ltr">' + fmtClock(c.t) + '</span> ' + esc(c.title || ('الجزء ' + (i + 1))) + '</button>';
-      }).join('') + '</div>' : '') +
+      '<div class="seq-chap-hint" data-for="' + k + '" hidden>شابترز الفيديو — اضغط الوقت تنط على الجزء ده:</div>' +
+      '<div class="chips seq-chapters" data-for="' + k + '"' + (chaptersOf(parts).length > 1 ? '' : ' hidden') + '>' +
+        (chaptersOf(parts).length > 1 ? chapChips(chaptersOf(parts), true) : '') + '</div>' +
       '</div>';
   }
   function wireSeqPlayer(parts, key, meta) {
@@ -3151,6 +3173,7 @@
       if (document.activeElement !== seek) seek.value = String(Math.round(g));
       lbl.textContent = fmtClock(g) + ' / ' + fmtClock(tot);
       btn.textContent = v.paused ? '▶' : '❚❚';
+      autoSplit();
     }
     function load(idx, at, play) {
       ensure(idx).then(function (p) {
@@ -3203,6 +3226,34 @@
       else paint();
     });
     btn.onclick = function () { if (v.paused) v.play(); else v.pause(); };
+    /* −١٠ / +١٠: on a one-file video the element seeks itself, so the buffer is kept;
+       on a multi-part one the jump is measured on the whole timeline and lands in
+       whichever part holds that second. */
+    function seekTo(t) {
+      var dur = (isFinite(v.duration) && v.duration > 0) ? v.duration : (Number(parts[i] && parts[i].dur) || 0);
+      if (dur > 0) t = Math.min(t, Math.max(0, dur - 0.25));
+      try { v.currentTime = Math.max(0, t); } catch (e) {}
+      paint();
+    }
+    function jumpBy(d) {
+      if (parts.length > 1) {
+        var g = Math.max(0, offset + (v.currentTime || 0) + d);
+        var acc = 0, idx = 0;
+        for (var q = 0; q < parts.length; q++) {
+          var dd = Number(parts[q].dur) || 0;
+          if (g < acc + dd) { idx = q; break; }
+          acc += dd; idx = q;
+        }
+        if (idx !== i) { load(idx, g - acc, !v.paused); return; }
+        seekTo(g - acc);
+        return;
+      }
+      seekTo((v.currentTime || 0) + d);
+    }
+    var b10 = document.getElementById('seq-b10-' + k);
+    var f10 = document.getElementById('seq-f10-' + k);
+    if (b10) b10.onclick = function () { jumpBy(-10); };
+    if (f10) f10.onclick = function () { jumpBy(10); };
     seek.oninput = function () {
       var t = Number(seek.value) || 0, acc = 0, idx = 0;
       for (var k = 0; k < parts.length; k++) {
@@ -3214,37 +3265,71 @@
       lbl.textContent = fmtClock(t) + ' / ' + fmtClock(total);
       lbl.setAttribute('dir', 'ltr');
     };
-    /* the chapter strip: a click seeks, and the chapter being played is marked */
-    var chaps = chaptersOf(parts);
-    if (chaps.length) {
-      var strip = document.querySelector('.seq-chapters[data-for="' + k + '"]');
-      if (strip) {
-        var chapBtns = strip.querySelectorAll('[data-chap]');
-        var mark = function () {
-          var t2 = offset + (v.currentTime || 0), at2 = -1;
-          for (var q2 = 0; q2 < chaps.length; q2++) if (t2 + 0.4 >= chaps[q2].t) at2 = q2;
-          for (var b2 = 0; b2 < chapBtns.length; b2++) chapBtns[b2].setAttribute('aria-pressed', b2 === at2 ? 'true' : 'false');
-        };
-        for (var c2 = 0; c2 < chapBtns.length; c2++) {
-          chapBtns[c2].onclick = function () {
-            var t3 = Number(this.getAttribute('data-chap')) || 0;
-            var acc3 = 0, idx3 = 0;
-            for (var q3 = 0; q3 < parts.length; q3++) {
-              var dd3 = Number(parts[q3].dur) || 0;
-              if (t3 < acc3 + dd3) { idx3 = q3; break; }
-              acc3 += dd3; idx3 = q3;
-            }
-            load(idx3, t3 - acc3, !v.paused);
-            /* the jump is marked on the chip that was pressed: a paused seek into
-               unbuffered video can take a while to report itself, and the student
-               must not think the jump did nothing */
-            for (var b4 = 0; b4 < chapBtns.length; b4++) chapBtns[b4].setAttribute('aria-pressed', chapBtns[b4] === this ? 'true' : 'false');
-          };
+    /* ---------- شابترز الفيديو ----------
+       Real chapters when the row carries them (a chapter list from the channel, or
+       #chapters= in the link). When it carries none, the player cuts the video by its
+       own length: the jump points are exact seconds of the file and the label is that
+       time, so nothing here claims a part the video never had. */
+    var shell = v.closest ? v.closest('.seq') : null;
+    var strip = shell ? shell.querySelector('.seq-chapters') : null;
+    var hint = shell ? shell.querySelector('.seq-chap-hint') : null;
+    var chaps = chaptersOf(parts).slice();
+    var autoChaps = false;
+    function markChaps() {
+      if (!strip) return;
+      var btns = strip.querySelectorAll('[data-chap]');
+      var t2 = offset + (v.currentTime || 0), at2 = -1;
+      for (var q2 = 0; q2 < chaps.length; q2++) if (t2 + 0.4 >= chaps[q2].t) at2 = q2;
+      for (var b2 = 0; b2 < btns.length; b2++) btns[b2].setAttribute('aria-pressed', b2 === at2 ? 'true' : 'false');
+    }
+    function jumpToChap(t3, pressed) {
+      if (parts.length > 1) {
+        var acc3 = 0, idx3 = 0;
+        for (var q3 = 0; q3 < parts.length; q3++) {
+          var dd3 = Number(parts[q3].dur) || 0;
+          if (t3 < acc3 + dd3) { idx3 = q3; break; }
+          acc3 += dd3; idx3 = q3;
         }
-        v.addEventListener('timeupdate', mark);
-        v.addEventListener('seeked', mark);
-        mark();
+        load(idx3, t3 - acc3, !v.paused);
+      } else {
+        seekTo(t3);
       }
+      /* the jump is marked on the chip that was pressed: a paused seek into
+         unbuffered video can take a while to report itself, and the student
+         must not think the jump did nothing */
+      if (pressed && strip) {
+        var btns2 = strip.querySelectorAll('[data-chap]');
+        for (var b4 = 0; b4 < btns2.length; b4++) btns2[b4].setAttribute('aria-pressed', btns2[b4] === pressed ? 'true' : 'false');
+      }
+    }
+    function bindChaps() {
+      if (!strip) return;
+      var btns = strip.querySelectorAll('[data-chap]');
+      for (var i2 = 0; i2 < btns.length; i2++) {
+        btns[i2].onclick = function () { jumpToChap(Number(this.getAttribute('data-chap')) || 0, this); };
+      }
+      markChaps();
+    }
+    function paintChaps() {
+      if (!strip) return;
+      strip.innerHTML = chapChips(chaps, !autoChaps);
+      strip.hidden = !chaps.length;
+      if (hint) hint.hidden = !(autoChaps && chaps.length);
+      bindChaps();
+    }
+    function autoSplit() {
+      if (autoChaps || chaps.length > 1 || !strip) return;
+      var tot = total || (isFinite(v.duration) ? v.duration : 0);
+      if (!(tot > 90)) return;           /* a clip this short needs no index */
+      autoChaps = true;
+      chaps = timeChapters(tot);
+      paintChaps();
+    }
+    if (strip) {
+      v.addEventListener('timeupdate', markChaps);
+      v.addEventListener('seeked', markChaps);
+      if (chaps.length > 1) paintChaps();
+      else { strip.hidden = true; if (hint) hint.hidden = true; }
     }
     // Warm the first part so the play button works without a second click.
     ensure(0).then(function (p) {
@@ -3461,7 +3546,7 @@
 
   var ANN_KEY = 'yn.ann.speed.v1';
   var ANN_SEEK_KEY = 'yn.ann.seek.v1';
-  var ANN_CH_KEY = 'yn.ann.chapters.v1';
+  var ANN_CH_KEY = 'yn.ann.chapters.v2';
   function annFlag(key, set) {
     try {
       var uid = (S.session && S.session.user && S.session.user.id) || '';
@@ -3481,7 +3566,7 @@
     /* أحدث إعلان الأول: الشابترز، وبعده التسريع، وبعده زرار ١٠ ثواني */
     if (!annChSeen()) {
       return '<div class="wrap"><div class="announce" role="status">' +
-        '<p>شابترز الفيديو بقت في فيديوهات ليالي الامتحان: دقايق المحاضرة ظاهرة، وتنط على الجزء اللي عايزه — بناءً على اقتراح <b>salmaosama2223</b></p>' +
+        '<p>شابترز الفيديو بقت في كل فيديو على الموقع، المحاضرات كمان: دقايق الفيديو ظاهرة، وتنط على الجزء اللي عايزه من غير ما تتفرج عليه كله — بناءً على اقتراح <b>salmaosama2223</b></p>' +
         '<span class="announce-btns">' +
           '<button class="btn ghost sm" id="ann-ch-go">اقترح المزيد</button>' +
           '<button class="btn ghost sm announce-x" id="ann-ch-x" aria-label="إغلاق الإعلان" title="إغلاق">✕</button>' +
@@ -5506,6 +5591,9 @@
   function mountSeeks() {
     document.querySelectorAll('video').forEach(function (v) {
       if (v.getAttribute('data-seek') === '1') return;
+      /* the sequential player carries −١٠ / +١٠ inside its own bar, which stays on
+         screen in fullscreen; a second pair under the video would double it */
+      if (v.closest && v.closest('.seq')) return;
       var host = v.parentNode;
       if (!host) return;
       v.setAttribute('data-seek', '1');
