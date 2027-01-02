@@ -517,6 +517,8 @@ main{padding:clamp(1rem,2.4vw,2.2rem) 0 4rem}
 .seq.night-player-shell:is(:fullscreen, :-webkit-full-screen) .seq-sk{background:#1e343c;color:#fff;border-color:#50676f}
 /* سطر فوق الشابترز لما الشرائح تكون تقسيم بالوقت مش فصول حقيقية */
 .seq-chap-hint{margin:.55rem 0 0;font-size:.78rem;color:var(--soft)}
+.seq-chapters[hidden],.seq-chap-hint[hidden]{display:none}
+
 @media (max-width:520px){
   /* on a phone the bar wraps: controls and time on one line, the seek across the next */
   .seq-bar{flex-wrap:wrap;gap:.4rem;row-gap:.4rem}

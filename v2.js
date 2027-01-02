@@ -148,7 +148,7 @@
     key: 'AIzaSyCfFyC5b6YO7doCbKB18xYJPXjk9HRVtXw',
     folders: [{ id: '1mncOe2f2pcgwG1k5zZqWqfqQlX9Fp4uV', subject: 'أساسيات الحاسب' }]
   };
-  var BUILD = '1798881000';
+  var BUILD = '1798881600';
   var urls = {};
   var root = document.getElementById('app');
 
@@ -2971,14 +2971,14 @@
   /* a set of real files (past papers, practice): chips + the chosen one inside the
      page. Nothing at all is drawn when the set is empty. */
   function isVideoFile(u) { return /\.(mp4|webm|m4v|mov)(\?|#|$)/i.test(String(u || '')); }
+  var FV_N = 0;
   function fileVideo(u, title) {
     /* a video with no poster is a black rectangle until it loads, so the row can carry
-       one in its own link: ...mp4#poster=<image url> */
-    var ep = extParts(u);
-    return '<div class="night-embed night-player-shell"><video controls preload="metadata" playsinline' +
-      (ep.poster ? ' poster="' + esc(ep.poster) + '"' : '') +
-      ' style="width:100%;height:100%;background:#000" title="' +
-      esc(title) + '"><source src="' + esc(ep.src) + '"></video>' + videoExpandButton() + '</div>';
+       one in its own link: ...mp4#poster=<image url>.
+       It plays in the same shell as every other video, so it has the timeline, the
+       speed, ±١٠ and a chapter strip: a plain <video controls> had none of them. */
+    var k = 'fv' + (++FV_N);
+    return '<div class="night-fv" data-fv="' + esc(u) + '">' + seqPlayerHTML([nightPart(u)], title, k) + '</div>';
   }
 
   /* ---------- one video out of many parts ----------
@@ -3094,9 +3094,10 @@
     var head = parts[0] || {};
     var headEp = extParts(head.url || head.src || '');
     var headPoster = head.poster || headEp.poster || '';
+    var firstSrc = partSrc(parts[0], qGet());
     return '<div class="seq night-player-shell" data-seq="' + k + '">' +
       '<video id="seq-video-' + k + '" class="seq-video" playsinline preload="metadata" title="' + esc(title) + '"' +
-        ' src="' + esc(partSrc(parts[0], qGet())) + '"' +
+        (firstSrc ? ' src="' + esc(firstSrc) + '"' : '') +
         (headPoster ? ' poster="' + esc(headPoster) + '"' : '') + '></video>' +
       '<div class="seq-bar">' +
         '<button class="btn primary sm seq-play" id="seq-play-' + k + '" aria-label="تشغيل">▶</button>' +
@@ -4030,13 +4031,16 @@
       inner = '<div class="vid-frame vid-yt"><iframe src="' + esc(ytEmbed(ytId(ep.src) || ytId(ext))) + '" title="' + esc(v.title) + '" ' +
         'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" ' +
         'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
-    } else if (!isDrive(ep.src) && ep.src) {
-      /* One player for a whole lecture, even a three-hour one: the same shell the review
-         videos use, so it has a timeline, speed, the quality switch, a chapter strip when
-         the row carries #chapters=, and the place he stopped at last time. */
+    } else if (!isDrive(ep.src) && (ep.src || v.storage_path)) {
+      /* One player for a whole lecture, even a three-hour one, whether the file sits on
+         the bucket or on a release: the same shell the review videos use, so it has a
+         timeline, speed, ±١٠, a chapter strip and the place he stopped at last time. */
       var lkey = 'L' + String(v.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 14);
+      var lpart = ep.src
+        ? { url: ep.src, light: ep.light, poster: ep.poster, chapters: parseChapters(ep.chapters) }
+        : { path: v.storage_path, poster: ep.poster };
       inner = '<div data-lecplayer="' + esc(lkey) + '" data-lecid="' + esc(v.id) + '">' +
-        seqPlayerHTML([{ url: ep.src, light: ep.light, poster: ep.poster, chapters: parseChapters(ep.chapters) }], v.title, lkey) +
+        seqPlayerHTML([lpart], v.title, lkey) +
         '</div>';
     } else if (isDrive(ext)) {
       var src = ext.replace('/view', '/preview').replace('/edit', '/preview');
@@ -4468,6 +4472,13 @@
     if (S.view === 'session' && S.tab === 'file') mountPdf();
     if (S.view === 'session' && S.tab === 'video') { mountVideoPosters(); mountVideos(); mountLecturePlayers(); }
     mountSeeks();
+    /* the night page's own mp4s are drawn by fileVideo and wired here, one pass for
+       every view that can hold one */
+    document.querySelectorAll('[data-fv]').forEach(function (el) {
+      var seq = el.querySelector('.seq');
+      if (!seq) return;
+      wireSeqPlayer([nightPart(el.getAttribute('data-fv'))], seq.getAttribute('data-seq'), null);
+    });
   }
 
   /* ---------- actions ---------- */
@@ -5684,6 +5695,9 @@
       var f = lectureById(id);
       var el = node.querySelector('video');
       if (!f || !el) continue;
+      /* a lecture that runs in the sequential player signs its own file; signing it
+         again here would only add a second URL and a second download */
+      if (node.querySelector('[data-lecplayer]')) continue;
       if (el.getAttribute('data-drive') && !el.getAttribute('data-fb')) {
         el.setAttribute('data-fb', '1');
         el.addEventListener('error', function () {
